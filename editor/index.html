@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>my 2026 in moments — твій рік у 12 кадрах</title>
+<title data-en="my 2026 in moments — your year in 12 frames">my 2026 in moments — твій рік у 12 кадрах</title>
 <link rel="stylesheet" href="style.css">
 <link rel="icon" href="assets/mark.svg">
 <script defer src="assets/app.js"></script>
@@ -11,101 +11,117 @@
 <body>
 <header><div class="bar wrap">
   <div class="brand"><img src="assets/mark.svg" width="40" height="40" alt=""><span>my <span class="year">2026</span> in moments</span></div>
-  <div class="privacy"><i data-icon="LockKeyhole"></i>Усі файли залишаються на пристрої</div>
-  <button class="primary" id="export" disabled><i data-icon="Download"></i>Експортувати</button>
+  <div class="privacy" data-en="Your files stay on your device"><i data-icon="LockKeyhole"></i>Усі файли залишаються на пристрої</div>
+  <button class="primary" id="export" disabled data-en="Export"><i data-icon="Download"></i>Експортувати</button>
 </div></header>
 <main class="wrap" data-format="9:16">
   <div class="work">
-    <section class="player" id="player" aria-label="Перегляд відео">
+    <section class="player" id="player" aria-label="Перегляд відео" data-en-label="Video preview">
       <div class="stage" id="stage">
-        <canvas id="preview" width="720" height="1280" aria-label="Відео з ваших фотографій"></canvas>
-        <button class="empty" id="empty" hidden><i data-icon="ImagePlus"></i>Вибрати фото й відео</button>
+        <canvas id="preview" width="720" height="1280" aria-label="Відео з ваших фотографій" data-en-label="Video made from your photos"></canvas>
+        <button class="empty" id="empty" hidden data-en="Choose photos and videos"><i data-icon="ImagePlus"></i>Вибрати фото й відео</button>
       </div>
       <div class="controls">
-        <button id="back" title="Попередній кадр" aria-label="Попередній кадр"><i data-icon="SkipBack"></i></button>
-        <button id="play" title="Відтворити" aria-label="Відтворити"><i data-icon="Play"></i></button>
-        <button id="next" title="Наступний кадр" aria-label="Наступний кадр"><i data-icon="SkipForward"></i></button>
+        <button id="back" title="Попередній кадр" aria-label="Попередній кадр" data-en-label="Previous frame"><i data-icon="SkipBack"></i></button>
+        <button id="play" title="Відтворити" aria-label="Відтворити" data-en-label="Play"><i data-icon="Play"></i></button>
+        <button id="next" title="Наступний кадр" aria-label="Наступний кадр" data-en-label="Next frame"><i data-icon="SkipForward"></i></button>
         <span class="time" id="now"></span>
-        <input id="seek" type="range" aria-label="Позиція у відео" min="0" max="100" value="0">
+        <input id="seek" type="range" aria-label="Позиція у відео" data-en-label="Playback position" min="0" max="100" value="0">
         <span class="time" id="total"></span>
-        <button id="full" title="На весь екран" aria-label="На весь екран"><i data-icon="Maximize"></i></button>
+        <button id="full" title="На весь екран" aria-label="На весь екран" data-en-label="Full screen"><i data-icon="Maximize"></i></button>
       </div>
     </section>
   </div>
-  <section class="photos card" aria-label="Фото та відео">
+  <section class="photos card" aria-label="Фото та відео" data-en-label="Photos and videos">
     <div class="line">
-      <h2>Кадри <span id="count" aria-live="polite"></span></h2><span id="demo">Демо</span>
-      <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри"><i data-icon="Trash2"></i></button>
-      <button class="soft" id="add"><i data-icon="Plus"></i>Додати фото й відео</button>
+      <h2 data-en="Frames">Кадри <span id="count" aria-live="polite"></span></h2><span id="demo" data-en="Demo">Демо</span>
+      <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри" data-en-label="Remove all frames"><i data-icon="Trash2"></i></button>
+      <button class="soft" id="add" data-en="Add photos &amp; videos"><i data-icon="Plus"></i>Додати фото й відео</button>
       <input hidden id="images" type="file" multiple accept="image/*,video/*,.heic,.avif,.mov,.m4v,.mkv">
     </div>
-    <div id="strip" aria-label="Порядок кадрів"></div>
+    <div id="strip" aria-label="Порядок кадрів" data-en-label="Frame order"></div>
     <div class="hints">
       <span class="hint" id="monthHint"></span>
-      <span class="hint" id="reorderHint"><i data-icon="GripHorizontal"></i>Перетягніть, щоб змінити порядок</span>
+      <span class="hint" id="reorderHint" data-en="Drag to reorder"><i data-icon="GripHorizontal"></i>Перетягніть, щоб змінити порядок</span>
     </div>
     <div id="clip" hidden>
       <div class="line"><h2 id="clipName"></h2><span class="muted push" id="clipDuration"></span></div>
       <div class="trims">
-        <label>Початок, с<input type="number" id="trim" step="0.01" min="0"></label>
-        <label>Кінець, с<input type="number" id="end" step="0.01" min="0"></label>
-        <label id="levelLabel">Оригінальний звук<input type="range" id="level" min="0" max="100"></label>
+        <label data-en="Start (s)">Початок, с<input type="number" id="trim" step="0.01" min="0"></label>
+        <label data-en="End (s)">Кінець, с<input type="number" id="end" step="0.01" min="0"></label>
+        <label id="levelLabel" data-en="Original audio">Оригінальний звук<input type="range" id="level" min="0" max="100"></label>
       </div>
       <div id="silent" class="hint" hidden></div>
     </div>
   </section>
-  <aside class="card" aria-label="Налаштування">
+  <aside class="card" aria-label="Налаштування" data-en-label="Settings">
     <section>
-      <h2><i data-icon="Ratio"></i>Формат кадру</h2>
-      <div id="aspect" class="formats" role="group" aria-label="Формат кадру">
+      <h2 data-en="Aspect ratio"><i data-icon="Ratio"></i>Формат кадру</h2>
+      <div id="aspect" class="formats" role="group" aria-label="Формат кадру" data-en-label="Aspect ratio">
         <button aria-pressed="true"><b style="width:14px;height:23px"></b>9:16</button>
         <button aria-pressed="false"><b style="width:19px;height:19px"></b>1:1</button>
       </div>
     </section>
     <section>
-      <h2><i data-icon="Type"></i>Текст на відео</h2>
+      <h2 data-en="Video captions"><i data-icon="Type"></i>Текст на відео</h2>
       <div class="captions">
-        <label>Ліворуч<input id="left" type="text" value="my 2026" placeholder="Без напису" maxlength="52" autocapitalize="off" autocomplete="off"></label>
-        <label>Праворуч<input id="right" type="text" value="in moments" placeholder="Без напису" maxlength="52" autocapitalize="off" autocomplete="off"></label>
+        <label data-en="Left">Ліворуч<input id="left" type="text" value="my 2026" placeholder="Без напису" data-en-placeholder="No caption" maxlength="52" autocapitalize="off" autocomplete="off"></label>
+        <label data-en="Right">Праворуч<input id="right" type="text" value="in moments" placeholder="Без напису" data-en-placeholder="No caption" maxlength="52" autocapitalize="off" autocomplete="off"></label>
       </div>
     </section>
     <section>
-      <div class="line"><h2><i data-icon="Music2"></i>Музика</h2><input id="musicOn" class="push" type="checkbox" role="switch" aria-label="Фонова музика" checked></div>
+      <div class="line"><h2 data-en="Music"><i data-icon="Music2"></i>Музика</h2><input id="musicOn" class="push" type="checkbox" role="switch" aria-label="Фонова музика" data-en-label="Background music" checked></div>
       <div id="track">
-        <div class="line"><i data-icon="Volume2"></i><input type="range" aria-label="Гучність музики" id="volume" min="0" max="100" value="65"></div>
-        <div class="line muted">Фото в ритм музики <span class="push">16,04 с · 127 BPM</span></div>
+        <div class="line"><i data-icon="Volume2"></i><input type="range" aria-label="Гучність музики" data-en-label="Music volume" id="volume" min="0" max="100" value="65"></div>
+        <div class="line muted" data-en="Synced to the beat">Фото в ритм музики <span class="push" data-en="16.04 s · 127 BPM">16,04 с · 127 BPM</span></div>
       </div>
     </section>
   </aside>
 </main>
-<div id="drop" hidden>Відпустіть фото або відео тут</div>
+<div id="drop" hidden data-en="Drop photos or videos here">Відпустіть фото або відео тут</div>
 <div id="notice" hidden role="status"></div>
 <dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeMessage" closedby="any">
-  <button id="welcomeClose" aria-label="Закрити"><i data-icon="X"></i></button>
+  <button id="welcomeClose" aria-label="Закрити" data-en-label="Close"><i data-icon="X"></i></button>
   <div class="postcards" aria-hidden="true">
     <canvas width="200" height="200"></canvas>
     <canvas width="200" height="200"></canvas>
     <canvas width="200" height="200"></canvas>
   </div>
-  <h2 id="welcomeTitle" tabindex="-1" autofocus>Твій рік у 12 кадрах</h2>
-  <p id="welcomeMessage" aria-live="polite">Привіт! Додай фото й відео, а про музику та переходи я вже подбав. Буду вдячний за підписку в Instagram — <strong>@andpzk</strong>.</p>
-  <a id="instagram" href="https://www.instagram.com/andpzk/" target="_blank" rel="noopener noreferrer" aria-label="Підписатися на автора в Instagram, @andpzk (відкриється в новій вкладці)">
+  <h2 id="welcomeTitle" tabindex="-1" autofocus data-en="Your year in 12 frames">Твій рік у 12 кадрах</h2>
+  <p id="welcomeMessage" aria-live="polite" data-en="Hi! Add your photos and videos. I’ve taken care of the music and transitions. If you enjoy the editor, follow me on Instagram at">Привіт! Додай фото й відео, а про музику та переходи я вже подбав. Буду вдячний за підписку в Instagram — <strong>@andpzk</strong>.</p>
+  <a id="instagram" href="https://www.instagram.com/andpzk/" target="_blank" rel="noopener noreferrer" aria-label="Підписатися на автора в Instagram, @andpzk (відкриється в новій вкладці)" data-en-label="Follow @andpzk on Instagram (opens in a new tab)" data-en="Follow the creator">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
       <rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/>
       <circle cx="17.5" cy="6.6" r="1.2" fill="currentColor" stroke="none"/>
     </svg>
     Підписатися на автора
   </a>
-  <button id="startEditing" hidden>Я підписався <i data-icon="ArrowRight"></i></button>
+  <button id="startEditing" hidden data-en="I followed you">Я підписався <i data-icon="ArrowRight"></i></button>
 </dialog>
 <dialog id="busy" aria-labelledby="status">
   <h2 id="status"></h2><p id="details"></p>
   <progress id="progress" max="1"></progress>
   <p id="saveHint" role="status" hidden></p>
-  <button class="primary" id="photosSave" hidden>Зберегти у «Фото»</button>
-  <div class="line"><button id="cancel" class="soft">Скасувати</button><a class="primary push" id="save" hidden>Зберегти відео</a></div>
+  <button class="primary" id="photosSave" hidden data-en="Save to Photos">Зберегти у «Фото»</button>
+  <div class="line"><button id="cancel" class="soft" data-en="Cancel">Скасувати</button><a class="primary push" id="save" hidden data-en="Save video">Зберегти відео</a></div>
 </dialog>
-<dialog id="confirm"><h2>Видалити всі кадри?</h2><p>Оригінали на пристрої залишаться.</p>
-  <form method="dialog" class="line"><button class="soft" value="no">Залишити</button><button class="primary push" value="yes">Видалити</button></form>
+<dialog id="confirm"><h2 data-en="Remove all frames?">Видалити всі кадри?</h2><p data-en="Your original files will stay on your device.">Оригінали на пристрої залишаться.</p>
+  <form method="dialog" class="line"><button class="soft" value="no" data-en="Keep">Залишити</button><button class="primary push" value="yes" data-en="Remove">Видалити</button></form>
 </dialog>
+<script>
+// Apply the primary browser language before the large offline media bundle loads.
+if(!/^uk(?:-|$)/i.test(navigator.language||navigator.languages?.[0]||'')){
+  document.documentElement.lang='en';
+  for(const el of document.querySelectorAll('[data-en]')){
+    // Preserve icons, nested labels, inputs and the creator's handle.
+    const text=[...el.childNodes].find(n=>n.nodeType===Node.TEXT_NODE&&n.data.trim());
+    if(text)text.data=text.data.replace(text.data.trim(),el.dataset.en);
+  }
+  for(const el of document.querySelectorAll('[data-en-label]')){
+    el.setAttribute('aria-label',el.dataset.enLabel);
+    if(el.hasAttribute('title'))el.title=el.dataset.enLabel;
+  }
+  for(const el of document.querySelectorAll('[data-en-placeholder]'))el.placeholder=el.dataset.enPlaceholder;
+}
+</script>
 </body></html>

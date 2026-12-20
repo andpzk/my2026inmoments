@@ -8,7 +8,7 @@ const dir=resolve('tests/results');
 fs.mkdirSync(dir,{recursive:true});
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true});
- const page=await browser.newPage({viewport:{width:1440,height:900},acceptDownloads:true});
+ const page=await browser.newPage({locale:'uk-UA',viewport:{width:1440,height:900},acceptDownloads:true});
  const errors=[];
  page.setDefaultTimeout(9000);
  page.on('pageerror',e=>{console.error(e);errors.push(e.message)});

@@ -6,7 +6,7 @@ const assert=require('node:assert/strict');
 // Exercise the audio routes with real Chromium playback. The iOS ringer switch
 // and the device speakers still need a physical iPhone check.
 async function check(browser,session){
-  const page=await browser.newPage({...devices['iPhone 13']});
+  const page=await browser.newPage({locale:'uk-UA',...devices['iPhone 13']});
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   page.setDefaultTimeout(12000);

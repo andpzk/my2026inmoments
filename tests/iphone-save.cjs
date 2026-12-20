@@ -9,7 +9,7 @@ async function run(){
   const browser=await chromium.launch({channel:'chrome'});
   try{
     fs.mkdirSync('tests/results',{recursive:true});
-    const page=await browser.newPage({...devices['iPhone 13'],acceptDownloads:true});
+    const page=await browser.newPage({locale:'uk-UA',...devices['iPhone 13'],acceptDownloads:true});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{

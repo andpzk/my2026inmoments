@@ -1,6 +1,6 @@
 {
   "private": true,
-  "scripts": {"build": "node build.cjs", "test": "node tests/timing.mjs && node tests/mobile-audio.cjs && node tests/editor.cjs && node tests/mixed.cjs && node tests/iphone-save.cjs"},
+  "scripts": {"build": "node build.cjs", "test": "node tests/timing.mjs && node tests/mobile-audio.cjs && node tests/editor.cjs && node tests/mixed.cjs && node tests/iphone-save.cjs && node tests/android.cjs"},
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.2",
     "esbuild": "^0.28.2",

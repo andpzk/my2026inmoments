@@ -3,6 +3,7 @@ import {FPS,dimensions,timeline,draw} from './scene.js';
 import {samples,photo,soundtrack,encode} from './media.js';
 import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
 import trackUrl from '../Plivka-track-trimmed.wav';
+import {t} from './language.js';
 createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight}});
 const $=id=>document.getElementById(id);
 // Keep the opening viewport height when browser toolbars move during scroll.
@@ -44,7 +45,7 @@ function welcome(){
     if(document.hidden||!dialog.open)return;
     events.abort();
     instagram.hidden=true;
-    $('welcomeMessage').textContent='Дякую за підтримку! Натисни «Я підписався», щоб перейти до редактора.';
+    $('welcomeMessage').textContent=t('Дякую за підтримку! Натисни «Я підписався», щоб перейти до редактора.','Thanks for your support! Tap “I followed you” to open the editor.');
     confirm.hidden=false;
     confirm.focus({preventScroll:true});
   }
@@ -85,7 +86,7 @@ function fill(input){
 function time(seconds){
   const s=Math.floor(seconds);
   const main=[Math.floor(s/60),s%60].map(x=>String(x).padStart(2,'0')).join(':');
-  return clock.frames<FPS && clock.frames>0 ? main+','+Math.floor(seconds*10)%10 : main;
+  return clock.frames<FPS && clock.frames>0 ? main+t(',','.')+Math.floor(seconds*10)%10 : main;
 }
 const decoder=new Frames(true);
 let pending=null,decoding=false,version=0;
@@ -101,7 +102,7 @@ async function previewVideo(){
         await decoder.update(job.items,images,job.clock,job.shot,job.frame);
         if(job.version===version&&(!pending||(playing&&pending.shot.index===job.shot.index)))draw(ctx,images,job.shot,labels());
       }catch(e){
-        if(job.version===version){pause();notify('Не вдалося прочитати кадр відео.')}
+        if(job.version===version){pause();notify(t('Не вдалося прочитати кадр відео.','Could not read a video frame.'))}
       }
     }
   }finally{decoding=false}
@@ -111,13 +112,14 @@ function showClip(){
   $('clip').hidden=!item?.video;
   if(!item?.video)return;
   $('clipName').textContent=item.name;
-  $('clipDuration').textContent='У кадрі '+((clock.ends[active]-clock.starts[active])/FPS).toFixed(2).replace('.',',')+' с';
+  const seconds=((clock.ends[active]-clock.starts[active])/FPS).toFixed(2);
+  $('clipDuration').textContent=t(`У кадрі ${seconds.replace('.',',')} с`,`On screen for ${seconds} s`);
   $('trim').value=item.trim.toFixed(2);
   $('end').value=item.end.toFixed(2);
   $('trim').max=$('end').max=item.duration.toFixed(2);
   $('levelLabel').hidden=!item.sound;
   $('silent').hidden=!!item.sound;
-  $('silent').textContent=item.unreadable?'Браузер не прочитав звукову доріжку.':'Відео без звуку';
+  $('silent').textContent=item.unreadable?t('Браузер не прочитав звукову доріжку.','Your browser could not read this audio track.'):t('Відео без звуку','This video has no audio.');
   $('level').value=item.level*100;
   fill($('level'));
 }
@@ -127,11 +129,11 @@ for(const key of ['trim','end'])$(key).onchange=async()=>{
   pause();
   const value=Math.min(n,item.duration);
   if(!Number.isFinite(value)||value<0||(key==='trim'?item.end-value:value-item.trim)<1/FPS){
-    notify('Кінець фрагмента має бути пізніше за початок.');showClip();return;
+    notify(t('Кінець фрагмента має бути пізніше за початок.','The clip must end after its start time.'));showClip();return;
   }
   const trim=key==='trim'?value:item.trim;
   if(needsAudio(item,trim,key==='end'?value:item.end)){
-    const signal=busy('Готуємо звук фрагмента…');
+    const signal=busy(t('Готуємо звук фрагмента…','Preparing clip audio…'));
     try{await loadAudio(item,trim,signal)}
     catch{showClip();return}
     finally{finish()}
@@ -199,7 +201,7 @@ function pause(){
     try{navigator.audioSession.type=previousSession}catch{}
     previousSession=undefined;
   }
-  setIcon($('play'),Play,'Відтворити');
+  setIcon($('play'),Play,t('Відтворити','Play'));
 }
 function requestPlayback(){
   // Tell iOS that the user is starting media, rather than playing a UI sound.
@@ -256,7 +258,7 @@ async function toggle(){
 
   playing=true;
   const id=++playId;
-  setIcon($('play'),Pause,'Призупинити');
+  setIcon($('play'),Pause,t('Призупинити','Pause'));
   if($('musicOn').checked||items.some(item=>item.sound&&item.level)){
     let timeout;
     try{
@@ -267,9 +269,9 @@ async function toggle(){
         if(!music){
           $('musicOn').checked=false;
           $('volume').disabled=true;
-          notify('Браузер не відтворив музику. Натисніть ▶ для перегляду без неї.');
+          notify(t('Браузер не відтворив музику. Натисніть ▶ для перегляду без неї.','Your browser could not play the music. Tap ▶ to preview without music.'));
         }else{
-          notify('Не вдалося запустити звук. Натисніть ▶ ще раз або відкрийте сайт у Safari чи Chrome.');
+          notify(t('Не вдалося запустити звук. Натисніть ▶ ще раз або відкрийте сайт у Safari чи Chrome.','Audio could not start. Tap ▶ again or open the site in Chrome or Safari.'));
         }
       }
       return;
@@ -316,7 +318,7 @@ for(const btn of formats)btn.onclick=()=>{
 };
 function fullIcon(){
   const full=document.fullscreenElement||$('player').classList.contains('expanded');
-  setIcon($('full'),full?Minimize:Maximize,full?'Згорнути':'На весь екран');
+  setIcon($('full'),full?Minimize:Maximize,full?t('Згорнути','Exit full screen'):t('На весь екран','Full screen'));
 }
 $('full').onclick=async()=>{
   if(document.fullscreenElement)return document.exitFullscreen();
@@ -346,8 +348,8 @@ function remove(i){
 function thumbnail({bitmap,name,video,duration},index){
   const tile=document.createElement('button');
   tile.className='tile';
-  tile.title=name+' · Стрілки для переміщення, Delete для видалення';
-  tile.setAttribute('aria-label',(video?'Відео ':'Фото ')+(index+1)+' '+name);
+  tile.title=name+t(' · Стрілки для переміщення, Delete для видалення',' · Use the arrow keys to move and Delete to remove');
+  tile.setAttribute('aria-label',(video?t('Відео ','Video '):t('Фото ','Photo '))+(index+1)+' '+name);
   tile.draggable=true;
   const canvas=document.createElement('canvas');
   canvas.width=canvas.height=200;
@@ -358,7 +360,7 @@ function thumbnail({bitmap,name,video,duration},index){
   if(video){tile.classList.add('video');number.replaceChildren(createElement(Play),time(duration))}
   const del=document.createElement('span');
   del.append(createElement(X));
-  del.title='Видалити кадр';
+  del.title=t('Видалити кадр','Remove frame');
   tile.append(canvas,number,del);
   tile.onclick=e=>del.contains(e.target)?remove(index):jump(index);
   tile.onkeydown=e=>{
@@ -420,7 +422,7 @@ function rebuild(selected=0){
   $('count').textContent=items.length+' / '+MAX_ITEMS;
   $('add').disabled=full;
   strip.classList.toggle('dense',items.length>10);
-  $('monthHint').textContent=full?'Щоб додати інший кадр, видаліть один із наявних.':'До 12 кадрів — по одному на місяць';
+  $('monthHint').textContent=full?t('Щоб додати інший кадр, видаліть один із наявних.','Remove a frame to add another one.'):t('До 12 кадрів — по одному на місяць','Up to 12 frames, one per month');
   $('demo').hidden=!isDemo||empty;
   $('empty').hidden=!empty;
   $('preview').hidden=empty;
@@ -443,9 +445,9 @@ function busy(title){
   $('status').textContent=title;
   $('details').textContent='';
   $('save').hidden=true;
-  $('save').textContent='Зберегти відео';
+  $('save').textContent=t('Зберегти відео','Save video');
   $('photosSave').hidden=$('saveHint').hidden=true;
-  $('cancel').textContent='Скасувати';
+  $('cancel').textContent=t('Скасувати','Cancel');
   $('progress').hidden=false;
   $('progress').removeAttribute('value');
   $('busy').showModal();
@@ -458,7 +460,7 @@ function finish(){
 function cancel(){
   if(abort){
     abort.abort();
-    $('status').textContent='Скасовуємо…';
+    $('status').textContent=t('Скасовуємо…','Cancelling…');
   }else finish();
 }
 $('cancel').onclick=cancel;
@@ -468,19 +470,24 @@ $('busy').onclose=()=>{
   $('save').removeAttribute('href');
   if(url){URL.revokeObjectURL(url);url=null}
 };
-function offerPhotos(blob,ext){
-  if(!appleMobile||ext!=='mp4')return;
+function offerSharing(blob,ext){
+  if(appleMobile?ext!=='mp4':!/Android/i.test(navigator.userAgent))return;
   const button=$('photosSave'),hint=$('saveHint');
   hint.hidden=false;
-  hint.textContent='Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».';
+  hint.textContent=appleMobile
+    ?t('Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».','To add the video to Photos, open the downloaded file and choose Share → Save Video.')
+    :t('Збережений ролик шукай у завантаженнях браузера.','Find the saved video in your browser’s downloads.');
   let files;
   try{
-    files=[new File([blob],$('save').download,{type:'video/mp4'})];
+    files=[new File([blob],$('save').download,{type:'video/'+ext})];
     if(!navigator.share||!navigator.canShare?.({files}))return;
   }catch{return}
-  $('save').textContent='Завантажити файл';
+  $('save').textContent=t('Завантажити файл','Download file');
+  if(!appleMobile)button.textContent=t('Поділитися відео','Share video');
   button.hidden=button.disabled=false;
-  const instruction='У меню «Поділитися» вибери «Зберегти відео».';
+  const instruction=appleMobile
+    ?t('У меню «Поділитися» вибери «Зберегти відео».','Choose Save Video in the share menu.')
+    :t('Вибери застосунок у меню «Поділитися» або завантаж файл.','Choose an app in the share menu or download the file.');
   hint.textContent=instruction;
   // iOS requires a fresh tap after encoding. Share only the video file.
   button.onclick=async function shareVideo(){
@@ -490,7 +497,9 @@ function offerPhotos(blob,ext){
       await navigator.share({files});
     }catch(error){
       if(error.name!=='AbortError'&&button.onclick===shareVideo){
-        hint.textContent='Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».';
+        hint.textContent=appleMobile
+          ?t('Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».','Could not open the share menu. Download the video, open it in Files and choose Share → Save Video.')
+          :t('Не вдалося відкрити меню. Завантаж відео як файл.','Could not open the share menu. Download the video as a file.');
       }
     }finally{
       if(button.onclick===shareVideo)button.disabled=false;
@@ -501,10 +510,10 @@ async function load(files){
   if(modal()||!files.length)return;
   const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
   const images=files.filter(f=>isVideo(f)||f.type.startsWith('image/')||/\.(heic|heif|avif|webp|jpg|jpeg|png)$/i.test(f.name));
-  if(!images.length)return notify('Виберіть фото або відео.');
+  if(!images.length)return notify(t('Виберіть фото або відео.','Choose a photo or video.'));
   const room=MAX_ITEMS-(isDemo?0:items.length);
-  if(room<=0)return notify('Уже є 12 кадрів. Видаліть один, щоб додати інший.');
-  const signal=busy('Додаємо файли…');
+  if(room<=0)return notify(t('Уже є 12 кадрів. Видаліть один, щоб додати інший.','You already have 12 frames. Remove one to add another.'));
+  const signal=busy(t('Додаємо файли…','Adding files…'));
   const incoming=[],messages=[];
   let failed=0;
   try{
@@ -513,22 +522,22 @@ async function load(files){
       signal.throwIfAborted();
       const n=incoming.length+failed;
       const limit=Math.min(images.length,room+failed);
-      $('details').textContent='Файл '+(n+1)+' з '+limit;
+      $('details').textContent=t(`Файл ${n+1} з ${limit}`,`File ${n+1} of ${limit}`);
       $('progress').value=n/limit;
       try{
         if(isVideo(file)){
           const item=await clip(file,signal);
           incoming.push(item);
-          if(item.unreadable)messages.push('Звук відео не підтримується браузером.');
+          if(item.unreadable)messages.push(t('Звук відео не підтримується браузером.','Your browser does not support the audio in this video.'));
           continue;
         }
         const bitmap=await photo(file,1152);
         incoming.push({file,bitmap,name:file.name});
       }catch{failed++}
     }
-    if(failed)messages.push('Пропущено файлів — '+failed+'. Спробуйте JPEG або MP4 з H.264.');
+    if(failed)messages.push(t(`Пропущено файлів — ${failed}. Спробуйте JPEG або MP4 з H.264.`,`Skipped ${failed} unsupported ${failed===1?'file':'files'}. Try JPEG or H.264 MP4.`));
     const skipped=images.length-failed-incoming.length;
-    if(skipped)messages.push('Ліміт — 12 кадрів. Кількість пропущених файлів — '+skipped+'.');
+    if(skipped)messages.push(t(`Ліміт — 12 кадрів. Кількість пропущених файлів — ${skipped}.`,`The limit is 12 frames. Skipped ${skipped} extra ${skipped===1?'file':'files'}.`));
     signal.throwIfAborted();
     if(incoming.length){
       if(isDemo){items.forEach(p=>p.bitmap.close());items=[];isDemo=false}
@@ -538,7 +547,7 @@ async function load(files){
     if(messages.length)notify(messages.join(' '));
   }catch(e){
     incoming.forEach(release);
-    if(!signal.aborted)notify('Не вдалося додати файли.');
+    if(!signal.aborted)notify(t('Не вдалося додати файли.','Could not add the files.'));
   }finally{finish()}
 }
 $('images').onchange=e=>{load([...e.target.files]);e.target.value=''};
@@ -553,18 +562,18 @@ document.addEventListener('drop',e=>{
 });
 $('export').onclick=async()=>{
   if($('musicOn').checked&&!music){
-    notify('Браузер не може додати музику до файлу. Відкрийте сайт у Safari чи Chrome або вимкніть музику.');
+    notify(t('Браузер не може додати музику до файлу. Відкрийте сайт у Safari чи Chrome або вимкніть музику.','Your browser cannot add music to the video. Open the site in Chrome or Safari, or turn off music.'));
     return;
   }
-  const signal=busy('Готуємо відео…');
+  const signal=busy(t('Готуємо відео…','Preparing video…'));
   const [width,height]=dimensions(aspect,1080);
-  const info=width+' × '+height+' · 24 кадри/с';
+  const info=width+' × '+height+t(' · 24 кадри/с',' · 24 fps');
   $('details').textContent=info;
   try{
     await document.fonts.ready;
     const {blob,ext}=await encode({items,width,height,timeline:clock,labels:labels(),music:soundtrackOn(),volume:volume(),signal,
       progress:(p,format)=>{
-        $('status').textContent='Експортуємо '+format.toUpperCase()+' · '+Math.floor(p*100)+'%';
+        $('status').textContent=t('Експортуємо ','Exporting ')+format.toUpperCase()+' · '+Math.floor(p*100)+'%';
         $('progress').value=p;
       }
     });
@@ -573,17 +582,17 @@ $('export').onclick=async()=>{
     $('save').href=url;
     $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
     $('save').hidden=false;
-    offerPhotos(blob,ext);
-    $('status').textContent='Відео готове';
-    $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+' МБ';
+    offerSharing(blob,ext);
+    $('status').textContent=t('Відео готове','Your video is ready');
+    $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+t(' МБ',' MB');
   }catch(e){
     if(signal.aborted)return finish();
-    $('status').textContent='Експорт не завершено';
+    $('status').textContent=t('Експорт не завершено','Export failed');
     $('details').textContent=e.message;
   }
   abort=null;
   $('progress').hidden=true;
-  $('cancel').textContent='Закрити';
+  $('cancel').textContent=t('Закрити','Close');
 };
 async function init(){
   try{

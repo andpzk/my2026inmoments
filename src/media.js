@@ -1,6 +1,7 @@
 import {AudioBufferSource, Output, CanvasSource, BufferTarget, Mp4OutputFormat, WebMOutputFormat, canEncodeVideo, canEncodeAudio} from 'mediabunny';
 import {draw,FPS,LAYERS} from './scene.js';
 import demo from './demo.png';
+import {t} from './language.js';
 import {Frames} from './clips.js';
 
 export async function samples(){
@@ -8,7 +9,7 @@ export async function samples(){
   try {
     return await Promise.all(Array.from({length:9},async (_,i)=>{
       const bitmap = await createImageBitmap(atlas,512*(i%3)+2,Math.round(Math.floor(i/3)*1024/3)+2,508,337);
-      return {bitmap,name:'Демо '+(i+1)};
+      return {bitmap,name:t('Демо ','Demo ')+(i+1)};
     }));
   }finally{atlas.close()}
 }
@@ -162,7 +163,7 @@ export async function encode(options){
   const {music,width,height,volume,signal,timeline}=options;
   const hasSound=music||options.items.some(item=>item.sound&&item.level);
   const candidates=await formats(width,height,hasSound);
-  if(!candidates.length)throw Error('Цей браузер не підтримує експорт у 1080p. Спробуйте актуальний Chrome або Edge.');
+  if(!candidates.length)throw Error(t('Цей браузер не підтримує експорт у 1080p. Спробуйте актуальний Chrome або Edge.','This browser cannot export at 1080p. Try the latest version of Chrome or Edge.'));
   let mix=null;
   if(hasSound){
     const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);
@@ -174,8 +175,8 @@ export async function encode(options){
     try{return await render(options,codec,mix)}
     catch(error){
       signal.throwIfAborted();
-      console.warn('Помилка кодування',codec.video,error);
+      console.warn('Encoding failed',codec.video,error);
     }
   }
-  throw Error('Не вдалося закодувати відео в 1080p. Закрийте зайві вкладки й повторіть спробу.');
+  throw Error(t('Не вдалося закодувати відео в 1080p. Закрийте зайві вкладки й повторіть спробу.','Could not encode the video at 1080p. Close other tabs and try again.'));
 }

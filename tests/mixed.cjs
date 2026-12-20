@@ -11,7 +11,7 @@ const clip=join(dir,'motion.mp4');
 ff('-f','lavfi','-i','testsrc2=s=640x360:r=30:d=3','-f','lavfi','-i','sine=frequency=997:sample_rate=48000:duration=3','-c:v','libx264','-preset','ultrafast','-c:a','aac',clip);
 async function run(){
  const browser=await chromium.launch({channel:'chrome',headless:true});
- const page=await browser.newPage({viewport:{width:1366,height:900},acceptDownloads:true});
+ const page=await browser.newPage({locale:'uk-UA',viewport:{width:1366,height:900},acceptDownloads:true});
  const errors=[];
  page.setDefaultTimeout(12000);
  page.on('pageerror',e=>{console.error(e);errors.push(e.message)});
