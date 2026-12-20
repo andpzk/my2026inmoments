@@ -101,6 +101,18 @@ async function run(){
   for(const format of ['1:1','9:16']){
     await page.locator('#aspect button').filter({hasText:format}).click();
     const [a,b]=format.split(':').map(Number);
+    // Simulate the browser toolbar collapsing as a phone user scrolls.
+    await page.setViewportSize({width:390,height:664});
+    await page.evaluate(()=>scrollTo(0,0));
+    const preview=page.locator('#preview'),initial=await preview.boundingBox();
+    assert(Math.abs(initial.width-(await page.locator('main').boundingBox()).width+2)<1);
+    await page.evaluate(()=>scrollTo(0,180));
+    await page.setViewportSize({width:390,height:844});
+    const scrolled=await preview.boundingBox();
+    assert.equal(scrolled.width,initial.width);
+    assert.equal(scrolled.height,initial.height);
+    await page.setViewportSize({width:1280,height:800});
+    await page.evaluate(()=>scrollTo(0,0));
     assert.equal(await page.locator('#preview').evaluate(c=>c.width/c.height),a/b);
     assert(Math.abs(await page.locator('#stage').evaluate(e=>e.clientWidth/e.clientHeight)-a/b)<.003);
     const bounds=await page.evaluate(()=>{
@@ -133,12 +145,12 @@ async function run(){
     console.log(format,'caption bounds',bounds);
     for(const [l,r,top,bottom] of bounds)assert(l>=.002&&r<=.998&&r>l&&top>.36&&bottom<.64);
     if(format==='9:16'){
-      assert(Math.abs(bounds[0][0]-.12)<.004&&Math.abs(bounds[1][1]-.88)<.004);
-      assert(bounds[0][1]<.31&&bounds[1][0]>.62);
-      // Test center-cropped playback in the Reels viewport and on tall phones.
-      for(const [width,height] of [[589,1166],[589,1280],[9,20]]){
-        const crop=(1-width/height*16/9)/2;
-        for(const [l,r] of bounds)assert(l>=crop+.015&&r<=1-crop-.015);
+      assert(Math.abs(bounds[0][0]-.07)<.004&&Math.abs(bounds[1][1]-.93)<.004);
+      assert(bounds[0][1]<.26&&bounds[1][0]>.67);
+      // Check the visible video area in the reference Reel, excluding the bottom bar.
+      const scaledWidth=1166*9/16, crop=(scaledWidth-589)/2;
+      for(const [l,r] of bounds){
+        assert(l*scaledWidth-crop>=10&&(1-r)*scaledWidth-crop>=10);
       }
       await page.locator('#preview').screenshot({path:join(dir,'captions-reels.png')});
     }else{

@@ -65,9 +65,8 @@ function cover(ctx, image, w, h, zoom, focusX, focusY) {
   ctx.drawImage(image,(w-width)*focusX,(h-height)*focusY,width,height);
 }
 
-// Filling a 20:9 screen with a 16:9 video crops 10% off each side.
-// Keep another 2% clear on both sides of portrait captions.
-const reelsInset=.12,captionGap=.07;
+// Keep both portrait captions 7% in from the video edges.
+const reelsInset=.07,captionGap=.07;
 function captionLines(ctx,text,available){
   if(ctx.measureText(text).width<=available*1.15)return [text];
   // Balance two lines, preferring a space near the middle of the text.

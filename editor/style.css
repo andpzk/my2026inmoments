@@ -172,7 +172,7 @@ main[data-format="1:1"] .player:not(:fullscreen,.expanded) .stage{aspect-ratio:1
   .controls{padding:0 12px;gap:7px}
 }
 @media(max-width:800px){
-  main[data-format="9:16"]{--preview:min(100%,max(250px,calc(56.25svh - 120px)))}
-  main[data-format="1:1"]{--preview:min(100%,max(280px,calc(100svh - 225px)))}
-  .player:not(:fullscreen,.expanded){width:var(--preview);margin-inline:auto}
+  /* Browser toolbars can change the available height while scrolling. */
+  .player:not(:fullscreen,.expanded){width:100%;max-width:398px;margin-inline:auto}
+  main[data-format="1:1"] .player:not(:fullscreen,.expanded){max-width:560px}
 }
