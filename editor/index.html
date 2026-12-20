@@ -12,13 +12,12 @@
 <header><div class="bar wrap">
   <div class="brand"><img src="assets/mark.svg" width="40" height="40" alt=""><span>my <span class="year">2026</span> in moments</span></div>
   <div class="privacy"><i data-icon="LockKeyhole"></i>Усі файли залишаються на пристрої</div>
-  <button class="primary" id="export" disabled><i data-icon="Download"></i>Експортувати</button>
 </div></header>
-<main class="wrap" data-format="3:4">
+<main class="wrap" data-format="9:16">
   <div class="work">
     <section class="player" id="player" aria-label="Перегляд відео">
       <div class="stage" id="stage">
-        <canvas id="preview" width="720" height="960" aria-label="Відео з ваших фотографій"></canvas>
+        <canvas id="preview" width="720" height="1280" aria-label="Відео з ваших фотографій"></canvas>
         <button class="empty" id="empty" hidden><i data-icon="ImagePlus"></i>Вибрати фото й відео</button>
       </div>
       <div class="controls">
@@ -31,35 +30,35 @@
         <button id="full" title="На весь екран" aria-label="На весь екран"><i data-icon="Maximize"></i></button>
       </div>
     </section>
-    <section class="photos card" aria-label="Фото та відео">
-      <div class="line">
-        <h2>Кадри <span id="count" aria-live="polite"></span></h2><span id="demo">Демо</span>
-        <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри"><i data-icon="Trash2"></i></button>
-        <button class="soft" id="add"><i data-icon="Plus"></i>Додати фото й відео</button>
-        <input hidden id="images" type="file" multiple accept="image/*,video/*,.heic,.avif,.mov,.m4v,.mkv">
-      </div>
-      <div id="strip" aria-label="Порядок кадрів"></div>
-      <div class="hints">
-        <span class="hint" id="monthHint"></span>
-        <span class="hint" id="reorderHint"><i data-icon="GripHorizontal"></i>Перетягніть, щоб змінити порядок</span>
-      </div>
-      <div id="clip" hidden>
-        <div class="line"><h2 id="clipName"></h2><span class="muted push" id="clipDuration"></span></div>
-        <div class="trims">
-          <label>Початок, с<input type="number" id="trim" step="0.01" min="0"></label>
-          <label>Кінець, с<input type="number" id="end" step="0.01" min="0"></label>
-          <label id="levelLabel">Оригінальний звук<input type="range" id="level" min="0" max="100"></label>
-        </div>
-        <div id="silent" class="hint" hidden></div>
-      </div>
-    </section>
+    <button class="primary" id="export" disabled><i data-icon="Download"></i>Експортувати</button>
   </div>
+  <section class="photos card" aria-label="Фото та відео">
+    <div class="line">
+      <h2>Кадри <span id="count" aria-live="polite"></span></h2><span id="demo">Демо</span>
+      <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри"><i data-icon="Trash2"></i></button>
+      <button class="soft" id="add"><i data-icon="Plus"></i>Додати фото й відео</button>
+      <input hidden id="images" type="file" multiple accept="image/*,video/*,.heic,.avif,.mov,.m4v,.mkv">
+    </div>
+    <div id="strip" aria-label="Порядок кадрів"></div>
+    <div class="hints">
+      <span class="hint" id="monthHint"></span>
+      <span class="hint" id="reorderHint"><i data-icon="GripHorizontal"></i>Перетягніть, щоб змінити порядок</span>
+    </div>
+    <div id="clip" hidden>
+      <div class="line"><h2 id="clipName"></h2><span class="muted push" id="clipDuration"></span></div>
+      <div class="trims">
+        <label>Початок, с<input type="number" id="trim" step="0.01" min="0"></label>
+        <label>Кінець, с<input type="number" id="end" step="0.01" min="0"></label>
+        <label id="levelLabel">Оригінальний звук<input type="range" id="level" min="0" max="100"></label>
+      </div>
+      <div id="silent" class="hint" hidden></div>
+    </div>
+  </section>
   <aside class="card" aria-label="Налаштування">
     <section>
       <h2><i data-icon="Ratio"></i>Формат кадру</h2>
       <div id="aspect" class="formats" role="group" aria-label="Формат кадру">
-        <button aria-pressed="true"><b style="width:18px;height:24px"></b>3:4</button>
-        <button aria-pressed="false"><b style="width:14px;height:23px"></b>9:16</button>
+        <button aria-pressed="true"><b style="width:14px;height:23px"></b>9:16</button>
         <button aria-pressed="false"><b style="width:19px;height:19px"></b>1:1</button>
       </div>
     </section>

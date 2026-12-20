@@ -34,7 +34,7 @@ async function run(){
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-show_format','-of','json',output]));
    const video=probe.streams.find(x=>x.codec_type==='video'),audio=probe.streams.find(x=>x.codec_type==='audio');
    assert.equal(+video.nb_read_frames,expected);
-   assert.deepEqual([video.width,video.height],[1080,1440]);
+   assert.deepEqual([video.width,video.height],[1080,1920]);
    assert.equal(audio?.codec_name,'aac');
    assert(Math.abs(+probe.format.duration-expected/24)<.08);
    return output;

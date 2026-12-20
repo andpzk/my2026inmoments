@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
 import {timeline,trackFrames,FPS,dimensions,draw} from '../src/scene.js';
 
-// Matching portrait inputs should settle with all four edges in the frame.
-for(const short of [720,1080]){
-  const [width,height]=dimensions('3:4',short);
+// Both output formats must cover the canvas at preview and export sizes.
+for(const short of [720,1080])for(const aspect of ['9:16','1:1']){
+  const [width,height]=dimensions(aspect,short);
+  assert.deepEqual([width,height],[short,aspect==='9:16'?short*16/9:short]);
   const portrait={width:3024,height:4032};
-  const bounds=[];
   const noop=()=>{};
   const ctx={canvas:{width,height},save:noop,restore:noop,translate:noop,scale:noop,
-    beginPath:noop,rect:noop,clip:noop,drawImage:(_,x,y,w,h)=>bounds.push([x,y,w,h])};
+    beginPath:noop,rect:noop,clip:noop,drawImage:(_,x,y,w,h)=>{
+      assert(x<=0&&y<=0&&x+w>=width&&y+h>=height);
+    }};
   draw(ctx,[portrait,portrait],{index:1,pose:7,opening:0},[]);
-  for(const [x,y,w,h] of bounds)assert(Math.abs(x)+Math.abs(y)+Math.abs(w-width)+Math.abs(h-height)<1e-6);
 }
 
 assert.equal(trackFrames,385);

@@ -65,7 +65,7 @@ function cover(ctx, image, w, h, zoom, focusX, focusY) {
   ctx.drawImage(image,(w-width)*focusX,(h-height)*focusY,width,height);
 }
 
-// Match the reference's narrow, symmetric margins at every render size.
+// Leave an extra half-letter on the right for edge cropping in Reels.
 const captionInset=.006,captionGap=.07;
 function captionLines(ctx,text,available){
   if(ctx.measureText(text).width<=available*1.15)return [text];
@@ -89,9 +89,7 @@ export function draw(ctx, images, shot, labels) {
   function layer(i,pose,depth) {
     const f = pose/7;
     const [x,y] = stops[(i+stops.length-1)%stops.length];
-    // Settle at the original framing for portrait camera photos.
-    const restingZoom=w*4===h*3?1:1.12;
-    const zoom = i ? 2.6*Math.pow(restingZoom/2.6,f) : 1+(depth===0 ? .26*shot.opening : 0);
+    const zoom = i ? 2.6*Math.pow(1.12/2.6,f) : 1+(depth===0 ? .26*shot.opening : 0);
     const shift = (1-f)*.67;
     cover(ctx,images[i],w,h,zoom,.5+(x-.5)*shift+wiggle[pose],.5+(y-.5)*shift);
     if(!i || depth>=LAYERS-1 || i===shot.first) return;
@@ -112,7 +110,8 @@ export function draw(ctx, images, shot, labels) {
   layer(shot.index,shot.pose,0);
   const fontSize=Math.min(w,h)*.044;
   const both=labels[0]&&labels[1];
-  const available=w*(both?(1-2*captionInset-captionGap)/2:1-2*captionInset);
+  const left=w*captionInset,right=w-left-fontSize*.28;
+  const available=both?(right-left-w*captionGap)/2:right-left;
   ctx.save();
   ctx.fillStyle='white';
   ctx.textBaseline='middle';
@@ -130,8 +129,7 @@ export function draw(ctx, images, shot, labels) {
     lines.forEach((line,j)=>{
       // Align the ink, accounting for different side bearings of the outer glyphs.
       const metrics=ctx.measureText(line);
-      const x=i?w*(1-captionInset)-metrics.actualBoundingBoxRight:
-        w*captionInset+metrics.actualBoundingBoxLeft;
+      const x=i?right-metrics.actualBoundingBoxRight:left+metrics.actualBoundingBoxLeft;
       const y=h*.5+(j-(lines.length-1)/2)*size*1.16;
       ctx.fillText(line,x,y,available);
     });

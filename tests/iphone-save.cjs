@@ -28,7 +28,7 @@ async function run(){
     await page.goto(process.env.PREVIEW_URL||pathToFileURL(resolve('my2026moments.html')).href,{timeout:45000});
     const tap=s=>page.tap(s);
     await tap('#welcomeClose');
-    await tap('#aspect button:nth-child(2)');
+    assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'9:16');
     await tap('#export');
     await page.waitForSelector('#save:visible',{timeout:120000});
     assert(await page.isVisible('#photosSave'));
@@ -53,12 +53,12 @@ async function run(){
     }));
     await tap('#cancel');
     await page.evaluate(()=>window.mode='unsupported');
-    await tap('#aspect button:first-child');
+    await tap('#aspect button:last-child');
     await tap('#export');
     await page.waitForSelector('#save:visible',{timeout:120000});
     assert(!await page.isVisible('#photosSave'));
     assert.match(await page.innerText('#saveHint'),/завантажений файл/);
-    assert.equal(await page.getAttribute('#save','download'),'my2026moments-1080x1440.mp4');
+    assert.equal(await page.getAttribute('#save','download'),'my2026moments-1080x1080.mp4');
     assert.deepEqual(errors,[]);
     console.log('MP4 sharing, cancellation, retry, file contents and fallback OK');
   }finally{await browser.close()}

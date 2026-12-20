@@ -61,6 +61,18 @@ async function run(){
   for(const [width,height] of [[1440,900],[320,640],[366,780],[390,844],[801,900],[1280,800]]){
     await page.setViewportSize({width,height});
     assert(await page.locator('.bar').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Header overflow at '+width);
+    await page.evaluate(()=>scrollTo(0,0));
+    const exportButton=page.locator('#export');
+    const btn=await exportButton.boundingBox(),player=await page.locator('#player').boundingBox();
+    assert(Math.abs(btn.x-player.x)<1&&Math.abs(btn.width-player.width)<1);
+    assert(btn.y>=player.y+player.height&&btn.y+btn.height<=height,'Button below player at '+width);
+    if(width<=800){
+      await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+      const after=await exportButton.boundingBox();
+      assert(after.y>=0&&after.y+after.height<=height);
+      if(width===390)await page.screenshot({path:join(dir,'export-scrolled.png')});
+      await page.evaluate(()=>scrollTo(0,0));
+    }
     await page.screenshot({path:join(dir,width+'.png'),fullPage:true});
     if(width>800)assert(await page.locator('#strip').evaluate(e=>e.scrollHeight<=e.clientHeight+1));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
@@ -70,8 +82,8 @@ async function run(){
   assert.equal(await page.locator('#library,#audio,#music,#sync,input[accept*="audio"]').count(),0);
   assert.equal(await page.getAttribute('#seek','max'),'385');
   assert.equal(await page.locator('#quality,#speed,#titles,.texts,#size').count(),0);
-  assert.deepEqual(await page.locator('#aspect button').allTextContents(),['3:4','9:16','1:1']);
-  assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'3:4');
+  assert.deepEqual(await page.locator('#aspect button').allTextContents(),['9:16','1:1']);
+  assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'9:16');
   assert.equal(await page.inputValue('#left'),'my 2026');
   assert.equal(await page.inputValue('#right'),'in moments');
   assert.equal(await page.inputValue('#seek'),'0');
@@ -80,7 +92,7 @@ async function run(){
   await slide('#seek',1);
   assert.notEqual(still,await capture());
   await slide('#seek',0);
-  for(const format of ['1:1','9:16','3:4']){
+  for(const format of ['1:1','9:16']){
     await page.locator('#aspect button').filter({hasText:format}).click();
     const [a,b]=format.split(':').map(Number);
     assert.equal(await page.locator('#preview').evaluate(c=>c.width/c.height),a/b);
@@ -112,18 +124,18 @@ async function run(){
     });
     console.log(format,'caption bounds',bounds);
     for(const [l,r,top,bottom] of bounds)assert(l>=.002&&r<=.998&&r>l&&top>.36&&bottom<.64);
-    assert(bounds[0][0]<.012&&bounds[1][1]>.988);
-    assert(Math.abs(bounds[0][0]-(1-bounds[1][1]))<.005);
-    assert(bounds[0][1]<.2&&bounds[1][0]>.75);
+    assert(bounds[0][0]<.012&&bounds[1][1]>.977&&bounds[1][1]<.986);
+    assert(Math.abs((1-bounds[1][1])-bounds[0][0]-.01232)<.004);
+    assert(bounds[0][1]<.2&&bounds[1][0]>.73);
     if(format==='9:16')await page.locator('#preview').screenshot({path:join(dir,'captions-reels.png')});
   }
   if(process.env.CAPTIONS_ONLY){
-    await click('#aspect button:nth-child(2)');
+    await click('#aspect button:first-child');
     await testExport(1080,1920,true,385);
     await page.fill('#left','моє літо');
     await page.fill('#right','2026');
-    await click('#aspect button:first-child');
-    await testExport(1080,1440,true,385);
+    await click('#aspect button:last-child');
+    await testExport(1080,1080,true,385);
     assert.deepEqual(errors,[]);
     console.log('Captions OK');
     return;
@@ -166,19 +178,19 @@ async function run(){
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.screenshot({path:join(dir,'limit-'+width+'.png'),fullPage:true});
     }
-    await testExport(1080,1440,true,385);
+    await testExport(1080,1920,true,385);
     await click('#clear');await click('#confirm .primary');await page.waitForSelector('#empty');
     await verify(0);await load(files.slice(0,3));await verify(3);
     assert.deepEqual(errors,[]);
     console.log('Limit OK');
     return;
   }
-  await testExport(1080,1440,true,385);
+  await testExport(1080,1920,true,385);
   await click('#play');await page.waitForTimeout(550);await click('#play');
   assert(+await page.inputValue('#seek')>0);
   await slide('#seek',100);
   await page.screenshot({path:join(dir,'stack.png')});
-  await click('#aspect button:nth-child(2)');
+  await click('#aspect button:first-child');
   await page.evaluate(()=>{
     const transfer=new DataTransfer();
     transfer.items.add(new File(['abc'],'unused.mp3',{type:'audio/mpeg'}));
@@ -207,7 +219,7 @@ async function run(){
    console.log(w,h,video.codec_name,audio?.codec_name,video.nb_read_frames,probe.format.duration);
    assert.deepEqual([video.width,video.height,+video.nb_read_frames,!!audio],[w,h,frames,sound]);
    assert(Math.abs(+probe.format.duration-frames/24)<.08);
-   if(sound&&h===1440){
+   if(sound&&h===1920){
      const raw=execFileSync('ffmpeg',['-v','error','-i',output,'-frames:v','2','-vf','scale=90:160','-pix_fmt','gray','-f','rawvideo','-']);
      assert.equal(raw.length,28800);
      let delta=0;
