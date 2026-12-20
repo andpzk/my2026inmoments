@@ -440,6 +440,7 @@ function rebuild(selected=0){
   const full=items.length>=MAX_ITEMS;
   $('count').textContent=items.length+' / '+MAX_ITEMS;
   $('add').disabled=full;
+  $('browseFiles').hidden=!android||full;
   strip.classList.toggle('dense',items.length>10);
   $('monthHint').textContent=full?t('Щоб додати інший кадр, видаліть один із наявних.','Remove a frame to add another one.'):t('До 12 кадрів — по одному на місяць','Up to 12 frames, one per month');
   $('empty').hidden=!empty;
@@ -658,8 +659,27 @@ async function load(files){
     if(!signal.aborted)notify(t('Не вдалося додати файли.','Could not add the files.'));
   }finally{finish()}
 }
-$('images').onchange=e=>{load([...e.target.files]);e.target.value=''};
+// Android's photo picker needs only media MIME types. An unknown file extension
+// can make Chrome fall back to a chooser that asks for camera permission.
+if(android)$('images').accept='image/*,video/*';
+$('images').onchange=$('fileBrowser').onchange=e=>{load([...e.target.files]);e.target.value=''};
 $('empty').onclick=$('add').onclick=()=>$('images').click();
+// A separate document picker lets users choose existing files on devices
+// where Chrome still offers the camera instead of the media gallery.
+$('browseFiles').onclick=async()=>{
+  if(typeof window.showOpenFilePicker!=='function'){
+    $('fileBrowser').click();
+    return;
+  }
+  try{
+    const handles=await window.showOpenFilePicker({multiple:true,startIn:'pictures'});
+    const files=await Promise.all(handles.map(handle=>handle.getFile()));
+    await load(files);
+  }catch(error){
+    if(error.name!=='AbortError')notify(t('Не вдалося відкрити файли. Спробуй «Додати фото або відео».',
+      'Could not open files. Try “Add photos or videos”.'));
+  }
+};
 document.addEventListener('dragover',e=>{
   if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('drop').hidden=modal()}
 });

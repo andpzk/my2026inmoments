@@ -56,6 +56,7 @@ h2{font-size:16px;line-height:24px;letter-spacing:-.35px;font-weight:800;margin:
 #count{font-size:13px;border-radius:7px;padding:3px 9px;font-weight:750;letter-spacing:0}
 #count{background:#f0f1f5;color:#51586b;line-height:17px;white-space:nowrap}
 .hints{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
+#browseFiles{color:var(--blue);font-size:13px;min-height:36px}
 #strip{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;min-height:75px;margin:12px -4px 6px;padding:4px}
 .tile{flex:0 0 max(64px,calc((100% - 72px)/9));position:relative;aspect-ratio:1;align-self:flex-start;touch-action:pan-x;user-select:none}
 .tile.active{box-shadow:0 0 0 2px white,0 0 0 4px var(--blue)}

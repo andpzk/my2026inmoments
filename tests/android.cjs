@@ -92,6 +92,17 @@ async function check(browser,locale,format){
   assert.equal(await page.inputValue('#left'),'my 2026');
   assert.equal(await page.inputValue('#right'),'in moments');
   await page.tap('#welcomeClose');
+  const addLabel=uk?'Додати фото або відео':'Add photos or videos';
+  assert.equal(await page.innerText('#empty span'),addLabel);
+  assert.equal(await page.innerText('#add'),addLabel);
+  assert(await page.isVisible('#browseFiles'));
+  assert.equal(await page.locator('input[capture]').count(),0);
+  const choose=async(selector,id)=>{
+    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.tap(selector)]);
+    assert.equal(await picker.element().getAttribute('id'),id);
+    assert(picker.isMultiple());
+    return picker;
+  };
   assert(await page.evaluate(()=>document.querySelector('#player').getBoundingClientRect().bottom<=innerHeight));
   if(!uk){
     const text=await page.evaluate(()=>[document.title,document.body.textContent,
@@ -99,12 +110,34 @@ async function check(browser,locale,format){
     assert.doesNotMatch(text,/\p{Script=Cyrillic}/u);
   }
   if(!format){
+    await page.evaluate(()=>{window.showOpenFilePicker=undefined});
+    const fallback=await choose('#browseFiles','fileBrowser');
+    await fallback.setFiles(require('./photos.cjs').photos(1));
+    await page.waitForSelector('.tile.active');
+    const add=await choose('#add','images');
+    assert.equal(await add.element().getAttribute('accept'),'image/*,video/*');
+    await add.setFiles(require('./photos.cjs').photos(1));
+    await page.waitForSelector('.tile:nth-child(2)');
+    await page.evaluate(()=>{
+      window.showOpenFilePicker=async options=>{
+        window.fileOptions=options;
+        const blob=await new Promise(resolve=>document.querySelector('.tile canvas').toBlob(resolve));
+        return [{getFile:async()=>new File([blob],'selected.png',{type:'image/png'})}];
+      };
+    });
+    await page.tap('#browseFiles');
+    await page.waitForSelector('.tile:nth-child(3)');
+    assert.deepEqual(await page.evaluate(()=>window.fileOptions),{multiple:true,startIn:'pictures'});
+    assert.match(await page.getAttribute('.tile:nth-child(3)','aria-label'),/selected.png/);
     assert.deepEqual(errors,[]);
+    console.log('Media input, Android document picker and legacy file input OK');
     await page.close();
     return;
   }
   assert(await page.isDisabled('#export'));
-  await page.setInputFiles('#images',[
+  const gallery=await choose('#empty','images');
+  assert.equal(await gallery.element().getAttribute('accept'),'image/*,video/*');
+  await gallery.setFiles([
     {name:'clip.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(join(dir,'android-input.mp4'))},
     ...require('./photos.cjs').photos(1)
   ]);

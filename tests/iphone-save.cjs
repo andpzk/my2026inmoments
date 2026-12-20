@@ -28,6 +28,8 @@ async function run(){
     await page.goto(process.env.PREVIEW_URL||pathToFileURL(resolve('my2026moments.html')).href,{timeout:45000});
     const tap=s=>page.tap(s);
     await tap('#welcomeClose');
+    assert(!await page.isVisible('#browseFiles'));
+    assert.match(await page.getAttribute('#images','accept'),/\.heic/);
     await require('./photos.cjs').uploadPhotos(page);
     assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'9:16');
     await tap('#export');
