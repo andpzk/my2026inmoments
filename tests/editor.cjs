@@ -101,16 +101,29 @@ async function run(){
   for(const format of ['1:1','9:16']){
     await page.locator('#aspect button').filter({hasText:format}).click();
     const [a,b]=format.split(':').map(Number);
-    // Simulate the browser toolbar collapsing as a phone user scrolls.
-    await page.setViewportSize({width:390,height:664});
-    await page.evaluate(()=>scrollTo(0,0));
-    const preview=page.locator('#preview'),initial=await preview.boundingBox();
-    assert(Math.abs(initial.width-(await page.locator('main').boundingBox()).width+2)<1);
-    await page.evaluate(()=>scrollTo(0,180));
-    await page.setViewportSize({width:390,height:844});
-    const scrolled=await preview.boundingBox();
-    assert.equal(scrolled.width,initial.width);
-    assert.equal(scrolled.height,initial.height);
+    // Allow resize handlers and layout to settle after changing the viewport.
+    const settle=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    for(const [width,height] of [[320,460],[375,548],[390,664],[430,800]]){
+      await page.setViewportSize({width,height});
+      await page.evaluate(()=>scrollTo(0,0));
+      await settle();
+      const preview=page.locator('#preview'),initial=await preview.boundingBox();
+      const controls=await page.locator('.controls').boundingBox();
+      assert(initial.y>=(await page.locator('header').boundingBox()).height);
+      assert(controls.y+controls.height<=height-12);
+      assert((await page.locator('#seek').boundingBox()).width>=35);
+      if(width===390){
+        assert(Math.abs(initial.width/initial.height-a/b)<.003);
+        if(format==='9:16')assert(controls.y+controls.height>height-16);
+      }
+      // Simulate the browser toolbar collapsing as a phone user scrolls.
+      await page.evaluate(()=>scrollTo(0,180));
+      await page.setViewportSize({width,height:height+130});
+      await settle();
+      const scrolled=await preview.boundingBox();
+      assert.equal(scrolled.width,initial.width);
+      assert.equal(scrolled.height,initial.height);
+    }
     await page.setViewportSize({width:1280,height:800});
     await page.evaluate(()=>scrollTo(0,0));
     assert.equal(await page.locator('#preview').evaluate(c=>c.width/c.height),a/b);

@@ -5,6 +5,17 @@ import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
 import trackUrl from '../Plivka-track-trimmed.wav';
 createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight}});
 const $=id=>document.getElementById(id);
+// Keep the opening viewport height when browser toolbars move during scroll.
+// A width change (e.g. rotation) starts a new measurement.
+let layoutWidth;
+function sizePreview(){
+  if(layoutWidth===window.innerWidth)return;
+  layoutWidth=window.innerWidth;
+  const height=window.visualViewport?.height||window.innerHeight;
+  document.documentElement.style.setProperty('--opening-height',Math.floor(height)+'px');
+}
+sizePreview();
+window.addEventListener('resize',sizePreview);
 const MAX_ITEMS=12;
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
