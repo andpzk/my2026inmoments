@@ -12,13 +12,13 @@ esbuild.buildSync({entryPoints:['src/main.js'],loader:{'.png':'dataurl','.wav':'
 
 // An offline, single-file distribution. Keep the bundled license texts with it.
 const read=file=>fs.readFileSync('editor/'+file,'utf8');
-const embed=(file,type)=>'data:'+type+';base64,'+fs.readFileSync('editor/assets/'+file).toString('base64');
-const css=read('style.css').replace(/assets\/(\w+\.woff2)/g,(_,file)=>embed(file,'font/woff2'));
+const embed=(file,type)=>'data:'+type+';base64,'+fs.readFileSync('editor/'+file).toString('base64');
+const css=read('style.css').replace(/assets\/\w+\.woff2/g,file=>embed(file,'font/woff2'));
 const js=read('assets/app.js').replace(/<\/script/gi,'<\\/script');
 const notices=fs.readdirSync(dest).filter(f=>f.endsWith('-license.txt')).map(f=>f+'\n'+read('assets/'+f)).join('\n\n');
 const html=read('index.html')
-  .replace('assets/mark.svg',embed('mark.svg','image/svg+xml'))
-  .replace('assets/mark.svg',embed('mark.svg','image/svg+xml'))
+  .replace(/postcard-[1-3]\.webp/g,file=>embed(file,'image/webp'))
+  .replaceAll('assets/mark.svg',embed('assets/mark.svg','image/svg+xml'))
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
   .replace('<script defer src="assets/app.js"></script>','')
   .replace('</body>',()=>'<script type="text/plain" id="licenses">'+notices+'</script><script>'+js+'</script></body>');

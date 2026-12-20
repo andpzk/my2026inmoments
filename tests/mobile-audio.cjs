@@ -30,6 +30,7 @@ async function check(browser,session){
   try{
     await page.goto(process.env.PREVIEW_URL||pathToFileURL(resolve('my2026moments.html')).href,{timeout:45000});
     await page.tap('#welcomeClose');
+    await require('./photos.cjs').uploadPhotos(page);
     assert(await page.isChecked('#musicOn'));
     await page.tap('#play');
     await page.waitForFunction(()=>Number(document.querySelector('#seek').value)>10);

@@ -34,8 +34,10 @@ main.wrap{--top-gap:30px;--controls-height:66px;display:grid;grid-template-colum
 .player{overflow:hidden}
 .stage{display:grid;place-items:center;background:#15171e;aspect-ratio:9/16;width:100%;position:relative}
 #preview{width:100%;height:100%;position:absolute;object-fit:contain;cursor:pointer}
-.empty{position:absolute;background:#303341;color:white;padding:16px 20px}
-.empty:hover{background:#484e66;color:white}
+.empty{position:absolute;inset:12px;flex-direction:column;gap:10px;color:white;border:1px dashed #828cb0;background:radial-gradient(ellipse at center,#2c3553,#1b1f2c 80%);font-size:16px}
+.empty svg{width:54px;height:54px;padding:13px;background:var(--blue);border-radius:16px;margin-bottom:4px}
+.empty small{color:#c3cbe4;font-weight:500;font-size:13px}
+.empty:hover,.empty:focus-visible{color:white;border-color:white}
 .controls{padding:0 20px;height:var(--controls-height);gap:12px}
 .controls button{width:28px;height:36px;flex:none}
 .controls button:not(#full) svg{fill:currentColor;width:17px}
@@ -51,8 +53,7 @@ main.wrap{--top-gap:30px;--controls-height:66px;display:grid;grid-template-colum
 .player:is(:fullscreen,.expanded) .controls{background:white}
 .photos{padding:18px 21px 16px}
 h2{font-size:16px;line-height:24px;letter-spacing:-.35px;font-weight:800;margin:0;gap:10px}
-#count,#demo{font-size:13px;border-radius:7px;padding:3px 9px;font-weight:750;letter-spacing:0}
-#demo{color:var(--blue);background:var(--pale)}
+#count{font-size:13px;border-radius:7px;padding:3px 9px;font-weight:750;letter-spacing:0}
 #count{background:#f0f1f5;color:#51586b;line-height:17px;white-space:nowrap}
 .hints{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px}
 #strip{display:flex;gap:9px;overflow-x:auto;scrollbar-width:thin;min-height:75px;margin:12px -4px 6px;padding:4px}
@@ -109,9 +110,9 @@ body:has(#welcome[open],#browserTip[open]){overflow:hidden}
 #welcomeClose{position:absolute;top:10px;right:10px;width:40px;height:40px;color:#5a6174;border-radius:50%}
 #welcomeClose:hover{background:var(--bg);color:var(--ink)}
 .postcards{display:flex;justify-content:center;padding:6px 0 28px}
-.postcards canvas{width:clamp(68px,20vw,88px);height:auto;aspect-ratio:1;box-shadow:0 3px 14px #15234429;border-radius:11px;border:4px solid white;background:white;transform:translateY(8px) rotate(-13deg)}
-.postcards canvas:nth-child(2){margin:0 -16px;z-index:1;transform:rotate(3deg)}
-.postcards canvas:last-child{transform:translateY(8px) rotate(13deg)}
+.postcards img{width:clamp(68px,20vw,88px);height:auto;aspect-ratio:1;box-shadow:0 3px 14px #15234429;border-radius:11px;border:4px solid white;background:white;transform:translateY(8px) rotate(-13deg)}
+.postcards img:nth-child(2){margin:0 -16px;z-index:1;transform:rotate(3deg)}
+.postcards img:last-child{transform:translateY(8px) rotate(13deg)}
 #welcomeTitle{display:block;font-size:clamp(21px,6vw,27px);letter-spacing:-.045em;line-height:1.22;outline:none}
 #welcomeMessage{color:#52596b;font-weight:500;font-size:15px;text-wrap:pretty;margin:12px 0 22px}
 #instagram,#startEditing{height:48px;width:100%;border-radius:13px;font-size:15px}
@@ -142,10 +143,10 @@ aside section{padding:20px 0}.primary{font-size:13px;height:39px;padding:0 12px}
 @media(max-width:520px){
 .brand{font-size:clamp(15px,4.65vw,23px);gap:6px}.brand img{width:30px;height:30px}
 .wrap{width:94%}main.wrap{--controls-height:54px}.controls{padding:0 10px;gap:5px}.controls button{width:23px}#now{margin-left:1px}.time{font-size:11px}#play{width:31px;height:31px}
-.line{gap:6px}#demo{font-size:11px;padding:3px 6px}.photos{padding:12px}.soft{padding:0 9px;font-size:12px}.quiet{width:26px}h2{gap:6px;font-size:15px}
+.line{gap:6px}.photos{padding:12px}.soft{padding:0 9px;font-size:12px}.quiet{width:26px}h2{gap:6px;font-size:15px}
 }
 @media(max-width:389px){#export svg{display:none}#export{padding:0 9px}.bar{gap:8px}}
-@media(max-width:365px){#demo{display:none}.controls #back,.controls #next{display:none}}
+@media(max-width:365px){.controls #back,.controls #next{display:none}}
 #track .muted{margin-top:7px;font-size:12px}
 #track input:disabled{opacity:.38;cursor:default}
 #silent{margin-top:8px}
@@ -158,7 +159,7 @@ aside section{padding:20px 0}.primary{font-size:13px;height:39px;padding:0 12px}
 #levelLabel{flex:1;min-width:138px}
 .tile.video small{display:flex;align-items:center;gap:3px}
 .tile.video small svg{width:10px;height:13px;fill:white}
-@media(max-width:455px){#demo{display:none}#add{font-size:11px;padding:0 7px;gap:3px}.photos h2{font-size:14px}}
+@media(max-width:455px){#add{font-size:11px;padding:0 7px;gap:3px}.photos h2{font-size:14px}}
 
 /* Keep the vertical preview large enough to judge cropping alongside the filmstrip. */
 main[data-format="9:16"]{--controls-height:54px}

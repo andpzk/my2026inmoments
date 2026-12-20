@@ -41,14 +41,13 @@ async function run(){
  }
  try{
    await page.goto(pathToFileURL(resolve('Plivka.html')).href);
-   await page.waitForSelector('.tile.active');
+   await page.waitForSelector('#welcome:visible');
    await page.keyboard.press('Escape');
    await page.locator('#welcome').waitFor({state:'hidden'});
    assert(await page.isChecked('#musicOn'));
-   assert.equal(await count(),385);
+   assert(await page.isDisabled('#export'));
    if(!process.env.VIDEOS_ONLY){
-     const photos=await page.locator('.tile canvas').evaluateAll(nodes=>nodes.slice(0,3).map(c=>c.toDataURL().split(',')[1]));
-     const files=Array.from({length:11},(_,i)=>({name:i+'.png',mimeType:'image/png',buffer:Buffer.from(photos[i%photos.length],'base64')}));
+     const files=require('./photos.cjs').photos(11);
      files.splice(1,0,{name:'Рух.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(clip)});
      await page.setInputFiles('#images',files);await wait();
      console.log('items',await page.locator('.tile').count(),await page.innerText('#notice'));
@@ -99,7 +98,7 @@ async function run(){
      }
      assert(peak(5.4)>.001&&peak(5.7)<.0001);
      await page.reload();
-     await page.waitForSelector('.tile.active');
+     await page.waitForSelector('#empty:visible');
    }
    const long=join(dir,'motion-long.mp4');
    ff('-f','lavfi','-i','testsrc2=s=320x240:r=24:d=24','-f','lavfi','-i','sine=frequency=773:sample_rate=48000:duration=24','-c:v','libx264','-preset','veryfast','-c:a','aac',long);

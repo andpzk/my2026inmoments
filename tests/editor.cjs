@@ -19,7 +19,9 @@ async function run(){
  const slide=(id,n)=>page.locator(id).evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input'))},n);
  try{
   await page.goto(pathToFileURL(resolve('my2026moments.html')).href);
-  await page.waitForSelector('.tile.active');
+  await page.waitForSelector('#welcome:visible');
+  assert.equal(await page.locator('.tile,#demo').count(),0);
+  assert(await page.locator('.postcards img').evaluateAll(images=>images.length===3&&images.every(img=>img.naturalWidth>0)));
   await page.evaluate(()=>document.fonts.ready);
   assert(await page.isVisible('#welcome'));
   assert.equal(await page.getAttribute('#instagram','href'),'https://www.instagram.com/andpzk/');
@@ -53,7 +55,12 @@ async function run(){
   await click('#startEditing');
   await page.waitForFunction(()=>localStorage.getItem('my2026inmoments:welcome')==='dismissed');
   await page.reload();
-  await page.waitForSelector('.tile.active');
+  await page.waitForSelector('#empty:visible');
+  assert.equal(await page.innerText('#count'),'0 / 12');
+  assert(await page.isDisabled('#play'));
+  assert(await page.isDisabled('#export'));
+  await page.screenshot({path:join(dir,'empty-mobile.png')});
+  await require('./photos.cjs').uploadPhotos(page,9);
   await page.evaluate(()=>document.fonts.ready);
   assert(!await page.isVisible('#welcome'));
   assert.equal(await page.locator('.brand').textContent(),'my 2026 in moments');
@@ -190,6 +197,7 @@ async function run(){
   }
   if(process.env.LIMIT_ONLY){
     const data=await page.locator('.tile canvas').evaluateAll(nodes=>nodes.map(c=>c.toDataURL().split(',')[1]));
+    await click('#clear');await click('#confirm .primary');await page.waitForSelector('#empty');
     const files=Array.from({length:14},(_,i)=>({name:'shot-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(data[i%data.length],'base64')}));
     const load=async list=>{await page.setInputFiles('#images',list);await wait()};
     async function verify(n){
@@ -243,6 +251,7 @@ async function run(){
   assert.equal(await page.getAttribute('#seek','max'),'385');
   assert(await page.isVisible('#track'));
   const files=await page.locator('.tile canvas').evaluateAll(nodes=>nodes.slice(0,4).map(c=>c.toDataURL().split(',')[1]));
+  await click('#clear');await click('#confirm .primary');await page.waitForSelector('#empty');
   await page.setInputFiles('#images',files.map((data,i)=>({name:i+'.png',mimeType:'image/png',buffer:Buffer.from(data,'base64')})));
   await wait();
   assert.equal(await page.locator('.tile').count(),4);

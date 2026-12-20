@@ -1,18 +1,7 @@
 import {AudioBufferSource, Output, CanvasSource, BufferTarget, Mp4OutputFormat, WebMOutputFormat, canEncodeVideo, canEncodeAudio} from 'mediabunny';
 import {draw,FPS,LAYERS} from './scene.js';
-import demo from './demo.png';
 import {t} from './language.js';
 import {Frames} from './clips.js';
-
-export async function samples(){
-  const atlas = await createImageBitmap(await (await fetch(demo)).blob());
-  try {
-    return await Promise.all(Array.from({length:9},async (_,i)=>{
-      const bitmap = await createImageBitmap(atlas,512*(i%3)+2,Math.round(Math.floor(i/3)*1024/3)+2,508,337);
-      return {bitmap,name:t('Демо ','Demo ')+(i+1)};
-    }));
-  }finally{atlas.close()}
-}
 
 export async function photo(file,longSide){
   const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});

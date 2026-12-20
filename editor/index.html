@@ -18,8 +18,12 @@
   <div class="work">
     <section class="player" id="player" aria-label="Перегляд відео" data-en-label="Video preview">
       <div class="stage" id="stage">
-        <canvas id="preview" width="720" height="1280" aria-label="Відео з ваших фотографій" data-en-label="Video made from your photos"></canvas>
-        <button class="empty" id="empty" hidden data-en="Choose photos and videos"><i data-icon="ImagePlus"></i>Вибрати фото й відео</button>
+        <canvas id="preview" hidden width="720" height="1280" aria-label="Відео з ваших фотографій" data-en-label="Video made from your photos"></canvas>
+        <button class="empty" id="empty" disabled>
+          <i data-icon="ImagePlus"></i>
+          <span data-en="Add photos &amp; videos">Додати фото й відео</span>
+          <small data-en="Up to 12 frames">До 12 кадрів</small>
+        </button>
       </div>
       <div class="controls">
         <button id="back" title="Попередній кадр" aria-label="Попередній кадр" data-en-label="Previous frame"><i data-icon="SkipBack"></i></button>
@@ -34,9 +38,9 @@
   </div>
   <section class="photos card" aria-label="Фото та відео" data-en-label="Photos and videos">
     <div class="line">
-      <h2 data-en="Frames">Кадри <span id="count" aria-live="polite"></span></h2><span id="demo" data-en="Demo">Демо</span>
+      <h2 data-en="Frames">Кадри <span id="count" aria-live="polite">0 / 12</span></h2>
       <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри" data-en-label="Remove all frames"><i data-icon="Trash2"></i></button>
-      <button class="soft" id="add" data-en="Add photos &amp; videos"><i data-icon="Plus"></i>Додати фото й відео</button>
+      <button class="soft" id="add" disabled data-en="Add photos &amp; videos"><i data-icon="Plus"></i>Додати фото й відео</button>
       <input hidden id="images" type="file" multiple accept="image/*,video/*,.heic,.avif,.mov,.m4v,.mkv">
     </div>
     <div id="strip" aria-label="Порядок кадрів" data-en-label="Frame order"></div>
@@ -90,9 +94,9 @@
 <dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeMessage" closedby="any">
   <button id="welcomeClose" aria-label="Закрити" data-en-label="Close"><i data-icon="X"></i></button>
   <div class="postcards" aria-hidden="true">
-    <canvas width="200" height="200"></canvas>
-    <canvas width="200" height="200"></canvas>
-    <canvas width="200" height="200"></canvas>
+    <img width="200" height="200" alt="" src="postcard-1.webp">
+    <img width="200" height="200" alt="" src="postcard-2.webp">
+    <img width="200" height="200" alt="" src="postcard-3.webp">
   </div>
   <h2 id="welcomeTitle" tabindex="-1" autofocus data-en="Your year in 12 frames">Твій рік у 12 кадрах</h2>
   <p id="welcomeMessage" aria-live="polite" data-en="Hi! Add your photos and videos. I’ve taken care of the music and transitions. If you enjoy the editor, follow me on Instagram at">Привіт! Додай фото й відео, а про музику та переходи я вже подбав. Буду вдячний за підписку в Instagram — <strong>@andpzk</strong>.</p>

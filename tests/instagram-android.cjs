@@ -23,14 +23,25 @@ async function check(browser,share){
       if(window.cancelShare)throw new DOMException('cancelled','AbortError');
     }});
   },share);
+  const session=await page.context().newCDPSession(page);
+  await session.send('Page.enable');
+  const attempts=[];
+  session.on('Page.frameRequestedNavigation',event=>{
+    if(event.url.startsWith('intent:'))attempts.push(event.url);
+  });
   await page.goto(url+'?tracking=123#test',{timeout:60000});
   const tap=s=>page.tap(s);
   await page.waitForSelector('#browserTip:visible');
   assert(!await page.isVisible('#welcome'));
   assert.equal(await page.getAttribute('#openChrome','href'),url.replace('https:','intent:')+'#Intent;scheme=https;package=com.android.chrome;end');
+  assert.deepEqual(attempts,[await page.getAttribute('#openChrome','href')]);
+  await page.reload();
+  await page.waitForSelector('#browserTip:visible');
+  assert.equal(attempts.length,1);
   await page.screenshot({path:'tests/results/instagram-tip-'+share+'.png'});
   await tap('#stayHere');
   await tap('#welcomeClose');
+  await require('./photos.cjs').uploadPhotos(page);
   await tap('#export');
   await page.waitForSelector('#save:visible',{timeout:120000});
   assert.equal(await page.isVisible('#photosSave'),share);

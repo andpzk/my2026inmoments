@@ -103,10 +103,10 @@ async function check(browser,locale,format){
     await page.close();
     return;
   }
-  const photo=await page.locator('.tile canvas').first().evaluate(c=>c.toDataURL().split(',')[1]);
+  assert(await page.isDisabled('#export'));
   await page.setInputFiles('#images',[
     {name:'clip.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(join(dir,'android-input.mp4'))},
-    {name:'photo.png',mimeType:'image/png',buffer:Buffer.from(photo,'base64')}
+    ...require('./photos.cjs').photos(1)
   ]);
   await page.waitForSelector('#level:visible');
   assert.equal(await page.innerText('#count'),'2 / 12');

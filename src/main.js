@@ -1,6 +1,6 @@
 import {createIcons,createElement,LockKeyhole,Download,ImagePlus,SkipBack,Play,Pause,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight} from 'lucide';
 import {FPS,dimensions,timeline,draw} from './scene.js';
-import {samples,photo,soundtrack,encode} from './media.js';
+import {photo,soundtrack,encode} from './media.js';
 import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
 import trackUrl from '../Plivka-track-trimmed.wav';
 import {t} from './language.js';
@@ -23,7 +23,7 @@ const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
 const android=/Android/i.test(navigator.userAgent);
 const instagramAndroid=android&&/Instagram/i.test(navigator.userAgent);
 const ctx=$('preview').getContext('2d',{alpha:false});
-let items=[],isDemo=true,frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
+let items=[],frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
 let nativeTrack,previousSession,playId=0;
 const schedule=()=>timeline(items);
@@ -38,15 +38,24 @@ function showBrowserTip(){
   $('openChrome').href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end';
   $('stayHere').onclick=()=>dialog.close();
   dialog.showModal();
+  // Keep the manual link available if Instagram blocks automatic app launches.
+  // Mark the attempt first so returning to this tab cannot open Chrome again.
+  const key='my2026inmoments:chromeAttempt';
+  window.addEventListener('load',()=>{
+    if(!dialog.open||document.hidden)return;
+    try{
+      if(sessionStorage.getItem(key))return;
+      sessionStorage.setItem(key,'1');
+      location.assign($('openChrome').href);
+    }catch{
+      // Without session storage, keep navigation manual to avoid a redirect loop.
+    }
+  },{once:true});
 }
 function welcome(){
   const key='my2026inmoments:welcome';
   try{if(localStorage.getItem(key))return}catch{}
   const dialog=$('welcome');
-  const tiles=document.querySelectorAll('#strip canvas'), order=[1,0,8];
-  dialog.querySelectorAll('canvas').forEach((canvas,i)=>{
-    canvas.getContext('2d').drawImage(tiles[order[i]],0,0);
-  });
   const instagram=$('instagram'), confirm=$('startEditing');
   const pendingKey=key+':instagram';
   const events=new AbortController();
@@ -428,12 +437,11 @@ function rebuild(selected=0){
   active=-1;
   strip.replaceChildren(...items.map(thumbnail));
   const empty=!items.length;
-  const full=!isDemo&&items.length>=MAX_ITEMS;
+  const full=items.length>=MAX_ITEMS;
   $('count').textContent=items.length+' / '+MAX_ITEMS;
   $('add').disabled=full;
   strip.classList.toggle('dense',items.length>10);
   $('monthHint').textContent=full?t('Щоб додати інший кадр, видаліть один із наявних.','Remove a frame to add another one.'):t('До 12 кадрів — по одному на місяць','Up to 12 frames, one per month');
-  $('demo').hidden=!isDemo||empty;
   $('empty').hidden=!empty;
   $('preview').hidden=empty;
   strip.hidden=empty;
@@ -447,7 +455,7 @@ $('confirm').onclose=()=>{
   if($('confirm').returnValue!=='yes')return;
   $('confirm').returnValue='no';
   items.forEach(release);
-  items=[];isDemo=false;rebuild();
+  items=[];rebuild();
 };
 function busy(title){
   pause();
@@ -612,7 +620,7 @@ async function load(files){
   const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
   const images=files.filter(f=>isVideo(f)||f.type.startsWith('image/')||/\.(heic|heif|avif|webp|jpg|jpeg|png)$/i.test(f.name));
   if(!images.length)return notify(t('Виберіть фото або відео.','Choose a photo or video.'));
-  const room=MAX_ITEMS-(isDemo?0:items.length);
+  const room=MAX_ITEMS-items.length;
   if(room<=0)return notify(t('Уже є 12 кадрів. Видаліть один, щоб додати інший.','You already have 12 frames. Remove one to add another.'));
   const signal=busy(t('Додаємо файли…','Adding files…'));
   const incoming=[],messages=[];
@@ -641,7 +649,6 @@ async function load(files){
     if(skipped)messages.push(t(`Ліміт — 12 кадрів. Кількість пропущених файлів — ${skipped}.`,`The limit is 12 frames. Skipped ${skipped} extra ${skipped===1?'file':'files'}.`));
     signal.throwIfAborted();
     if(incoming.length){
-      if(isDemo){items.forEach(p=>p.bitmap.close());items=[];isDemo=false}
       const start=items.length;
       items.push(...incoming);rebuild(start);
     }
@@ -697,23 +704,19 @@ $('export').onclick=async()=>{
   $('cancel').textContent=t('Закрити','Close');
 };
 async function init(){
+  showBrowserTip();
+  rebuild();
+  $('empty').disabled=false;
+  if($('browserTip').open)$('browserTip').onclose=welcome;
+  else welcome();
   try{
-    try{
-      const bytes=await (await fetch(trackUrl)).arrayBuffer();
-      music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);
-    }catch{
-      // A native audio element can still play the track if Web Audio decoding is unavailable.
-      music=null;
-    }
-    const demo=await samples();
-    if(!isDemo||(modal()&&!$('browserTip').open)){demo.forEach(p=>p.bitmap.close());return}
-    items=demo;
-    rebuild(0);
-    if($('browserTip').open)$('browserTip').onclose=welcome;
-    else welcome();
-    await document.fonts.ready;
-    paint();
-  }catch(error){console.error(error);rebuild()}
+    const bytes=await (await fetch(trackUrl)).arrayBuffer();
+    music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);
+  }catch{
+    // A native audio element can still play the track if Web Audio decoding is unavailable.
+    music=null;
+  }
+  await document.fonts.ready;
+  if(items.length)paint();
 }
-showBrowserTip();
 init();
