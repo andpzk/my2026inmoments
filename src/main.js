@@ -1,9 +1,9 @@
-import {createIcons,createElement,LockKeyhole,Download,ImagePlus,SkipBack,Play,Pause,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2} from 'lucide';
+import {createIcons,createElement,LockKeyhole,Download,ImagePlus,SkipBack,Play,Pause,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight} from 'lucide';
 import {FPS,dimensions,timeline,draw} from './scene.js';
 import {samples,photo,soundtrack,encode} from './media.js';
 import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
 import trackUrl from '../Plivka-track-trimmed.wav';
-createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2}});
+createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight}});
 const $=id=>document.getElementById(id);
 const MAX_ITEMS=12;
 const ctx=$('preview').getContext('2d',{alpha:false});
@@ -13,7 +13,22 @@ const schedule=()=>timeline(items);
 const soundtrackOn=()=>$('musicOn').checked?music:null;
 const labels=()=>[$('left').value.trim(),$('right').value.trim()];
 const volume=()=>Number($('volume').value)/100;
-const modal=()=>$('busy').open||$('confirm').open;
+const modal=()=>$('busy').open||$('confirm').open||$('welcome').open;
+function welcome(){
+  const key='my2026inmoments:welcome';
+  try{if(localStorage.getItem(key))return}catch{}
+  const dialog=$('welcome');
+  const tiles=document.querySelectorAll('#strip canvas'), order=[1,0,8];
+  dialog.querySelectorAll('canvas').forEach((canvas,i)=>{
+    canvas.getContext('2d').drawImage(tiles[order[i]],0,0);
+  });
+  const dismiss=()=>dialog.close();
+  $('welcomeClose').onclick=$('startEditing').onclick=$('instagram').onclick=dismiss;
+  dialog.onclose=()=>{
+    try{localStorage.setItem(key,'dismissed')}catch{}
+  };
+  dialog.showModal();
+}
 function notify(text){
   clearTimeout(noticeTimer);
   $('notice').textContent=text;
@@ -432,6 +447,7 @@ async function init(){
     if(!isDemo||modal()){demo.forEach(p=>p.bitmap.close());return}
     items=demo;
     rebuild(0);
+    welcome();
     await document.fonts.ready;
     paint();
   }catch(error){console.error(error);rebuild()}

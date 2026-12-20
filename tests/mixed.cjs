@@ -42,6 +42,8 @@ async function run(){
  try{
    await page.goto(pathToFileURL(resolve('Plivka.html')).href);
    await page.waitForSelector('.tile.active');
+   await page.keyboard.press('Escape');
+   await page.locator('#welcome').waitFor({state:'hidden'});
    assert(await page.isChecked('#musicOn'));
    assert.equal(await count(),385);
    if(!process.env.VIDEOS_ONLY){

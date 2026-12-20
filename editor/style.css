@@ -92,6 +92,28 @@ input[type=range]::-moz-range-thumb{width:13px;height:13px;border-radius:50%;bac
 dialog{width:min(400px,92vw)}
 dialog::backdrop{background:#0b11266e;backdrop-filter:blur(4px)}
 dialog p{font-size:14px;line-height:1.6;color:var(--muted);margin:10px 0 20px}
+body:has(#welcome[open]){overflow:hidden}
+#welcome{width:min(428px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);border-radius:24px;padding:34px clamp(18px,6vw,32px) 22px;text-align:center;box-shadow:0 22px 90px #10173340}
+#welcome::backdrop{background:#11193280;backdrop-filter:blur(6px)}
+#welcomeClose{position:absolute;top:10px;right:10px;width:40px;height:40px;color:#5a6174;border-radius:50%}
+#welcomeClose:hover{background:var(--bg);color:var(--ink)}
+.postcards{display:flex;justify-content:center;padding:6px 0 28px}
+.postcards canvas{width:clamp(68px,20vw,88px);height:auto;aspect-ratio:1;box-shadow:0 3px 14px #15234429;border-radius:11px;border:4px solid white;background:white;transform:translateY(8px) rotate(-13deg)}
+.postcards canvas:nth-child(2){margin:0 -16px;z-index:1;transform:rotate(3deg)}
+.postcards canvas:last-child{transform:translateY(8px) rotate(13deg)}
+#welcomeTitle{display:block;font-size:clamp(21px,6vw,27px);letter-spacing:-.045em;line-height:1.22;outline:none}
+#welcomeMessage{color:#52596b;font-weight:500;font-size:15px;text-wrap:pretty;margin:12px 0 22px}
+#instagram,#startEditing{height:48px;width:100%;border-radius:13px;font-size:15px}
+#instagram{color:white;background:linear-gradient(105deg,#bf3e28,#c22369 45%,#7732c4);box-shadow:0 4px 12px #bc276923}
+#instagram:hover{filter:brightness(.94)}
+#instagram svg{width:22px;height:22px}
+#startEditing{margin-top:10px;color:var(--blue);background:var(--pale)}
+#startEditing:hover{background:#e1e8ff}
+@media(max-height:490px){.postcards{display:none}#welcome{padding-top:46px}}
+@media(prefers-reduced-motion:no-preference){
+  #welcome[open]{animation:welcome-in .24s ease-out}
+  @keyframes welcome-in{from{opacity:0;transform:translateY(9px) scale(.98)}}
+}
 progress{width:100%;accent-color:var(--blue);margin:0 0 18px}
 #notice,#drop{position:fixed;z-index:20}
 #notice{bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#191f32;color:white;padding:15px 22px}

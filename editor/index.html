@@ -81,6 +81,24 @@
 </main>
 <div id="drop" hidden>Відпустіть фото або відео тут</div>
 <div id="notice" hidden role="status"></div>
+<dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeMessage" closedby="any">
+  <button id="welcomeClose" aria-label="Закрити"><i data-icon="X"></i></button>
+  <div class="postcards" aria-hidden="true">
+    <canvas width="200" height="200"></canvas>
+    <canvas width="200" height="200"></canvas>
+    <canvas width="200" height="200"></canvas>
+  </div>
+  <h2 id="welcomeTitle" tabindex="-1" autofocus>Твій рік у 12 кадрах</h2>
+  <p id="welcomeMessage">Привіт! Додай фото й відео, а про музику та переходи я вже подбав. Якщо хочеш підтримати мене, підпишись на мій Instagram.</p>
+  <a id="instagram" href="https://www.instagram.com/andpzk/" target="_blank" rel="noopener noreferrer" aria-label="Підписатися на @andpzk в Instagram (відкриється в новій вкладці)">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+      <rect x="3" y="3" width="18" height="18" rx="5.5"/><circle cx="12" cy="12" r="4.2"/>
+      <circle cx="17.5" cy="6.6" r="1.2" fill="currentColor" stroke="none"/>
+    </svg>
+    Підписатися на @andpzk
+  </a>
+  <button id="startEditing">Перейти до редактора <i data-icon="ArrowRight"></i></button>
+</dialog>
 <dialog id="busy" aria-labelledby="status">
   <h2 id="status"></h2><p id="details"></p>
   <progress id="progress" max="1"></progress>

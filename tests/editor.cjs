@@ -21,6 +21,20 @@ async function run(){
   await page.goto(pathToFileURL(resolve('my2026moments.html')).href);
   await page.waitForSelector('.tile.active');
   await page.evaluate(()=>document.fonts.ready);
+  assert(await page.isVisible('#welcome'));
+  assert.equal(await page.getAttribute('#instagram','href'),'https://www.instagram.com/andpzk/');
+  assert.equal(await page.getAttribute('#instagram','target'),'_blank');
+  for(const [width,height] of [[1440,900],[320,568],[390,844],[844,390]]){
+    await page.setViewportSize({width,height});
+    assert(await page.locator('#welcome').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
+    await page.screenshot({path:join(dir,'welcome-'+width+'.png'),animations:'disabled'});
+  }
+  await click('#startEditing');
+  await page.waitForFunction(()=>localStorage.getItem('my2026inmoments:welcome')==='dismissed');
+  await page.reload();
+  await page.waitForSelector('.tile.active');
+  await page.evaluate(()=>document.fonts.ready);
+  assert(!await page.isVisible('#welcome'));
   assert.equal(await page.locator('.brand').textContent(),'my 2026 in moments');
   assert.match(await page.title(),/^my 2026 in moments/);
   for(const [width,height] of [[1440,900],[320,640],[366,780],[390,844],[801,900],[1280,800]]){
