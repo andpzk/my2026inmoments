@@ -80,6 +80,13 @@
 </main>
 <div id="drop" hidden data-en="Drop photos or videos here">Відпустіть фото або відео тут</div>
 <div id="notice" hidden role="status"></div>
+<dialog id="browserTip" aria-labelledby="browserTitle" aria-describedby="browserMessage">
+  <h2 id="browserTitle" data-en="Open in Chrome before editing">Відкрий у Chrome до монтажу</h2>
+  <p id="browserMessage" data-en="Instagram may block video downloads. Open the editor in Chrome before selecting photos. Your edits won’t transfer between browsers.">Instagram може заблокувати завантаження відео. Відкрий редактор у Chrome до вибору фото. Монтаж між браузерами не переноситься.</p>
+  <a class="primary" id="openChrome" data-en="Open in Chrome">Відкрити в Chrome</a>
+  <p data-en="If the button doesn’t work, tap ⋯ in Instagram and select Open in external browser.">Якщо кнопка не спрацює, натисни ⋯ в Instagram і вибери «Відкрити в зовнішньому браузері».</p>
+  <button class="soft" id="stayHere" data-en="Continue here">Продовжити тут</button>
+</dialog>
 <dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeMessage" closedby="any">
   <button id="welcomeClose" aria-label="Закрити" data-en-label="Close"><i data-icon="X"></i></button>
   <div class="postcards" aria-hidden="true">
@@ -102,6 +109,7 @@
   <h2 id="status"></h2><p id="details"></p>
   <progress id="progress" max="1"></progress>
   <p id="saveHint" role="status" hidden></p>
+  <video id="savedPreview" controls playsinline preload="metadata" hidden aria-label="Готове відео" data-en-label="Exported video"></video>
   <button class="primary" id="photosSave" hidden data-en="Save to Photos">Зберегти у «Фото»</button>
   <div class="line"><button id="cancel" class="soft" data-en="Cancel">Скасувати</button><a class="primary push" id="save" hidden data-en="Save video">Зберегти відео</a></div>
 </dialog>

@@ -75,6 +75,8 @@ async function check(browser,locale,format){
     await page.tap('#photosSave');
   }else assert.match(await page.innerText('#saveHint'),/downloads/);
   const [dl]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
+  assert.match(await page.innerText('#saveHint'),/Download requested/);
+  assert.equal(await page.innerText('#save'),'Try again');
   assert.equal(dl.suggestedFilename(),'my2026moments-1080x1920.'+format);
   const file=join(dir,'android.'+format);
   await dl.saveAs(file);
