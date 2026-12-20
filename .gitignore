@@ -1,0 +1,23 @@
+node_modules/
+tests/results/
+*.zip
+
+# Local builds
+/Plivka.html
+/my2026moments.html
+/editor/assets/*
+!/editor/assets/mark.svg
+
+# Local media and research
+/Plivka-track.m4a
+/src/music.js
+/demo-prompt.txt
+/scripts/
+/bundle*.json
+/homepage.png
+/initial.json
+/inspect.cjs
+/inspection.json
+/page.json
+/research-local.md
+.env*

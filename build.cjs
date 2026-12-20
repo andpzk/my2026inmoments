@@ -1,0 +1,27 @@
+const fs = require('node:fs');
+const esbuild = require('esbuild');
+const dest = 'editor/assets/';
+fs.copyFileSync('LICENSE',dest+'my2026inmoments-license.txt');
+for (const set of ['latin', 'cyrillic']) {
+  fs.copyFileSync('node_modules/@fontsource-variable/manrope/files/manrope-'+set+'-wght-normal.woff2', dest+set+'.woff2');
+}
+for (const lib of ['@fontsource-variable/manrope','mediabunny','lucide']) {
+  fs.copyFileSync('node_modules/'+lib+'/LICENSE', dest+lib.split('/').pop()+'-license.txt');
+}
+esbuild.buildSync({entryPoints:['src/main.js'],loader:{'.png':'dataurl','.wav':'dataurl'},bundle:true,format:'iife',minify:true,target:'es2022',outfile:dest+'app.js',sourcemap:false});
+
+// An offline, single-file distribution. Keep the bundled license texts with it.
+const read=file=>fs.readFileSync('editor/'+file,'utf8');
+const embed=(file,type)=>'data:'+type+';base64,'+fs.readFileSync('editor/assets/'+file).toString('base64');
+const css=read('style.css').replace(/assets\/(\w+\.woff2)/g,(_,file)=>embed(file,'font/woff2'));
+const js=read('assets/app.js').replace(/<\/script/gi,'<\\/script');
+const notices=fs.readdirSync(dest).filter(f=>f.endsWith('-license.txt')).map(f=>f+'\n'+read('assets/'+f)).join('\n\n');
+const html=read('index.html')
+  .replace('assets/mark.svg',embed('mark.svg','image/svg+xml'))
+  .replace('assets/mark.svg',embed('mark.svg','image/svg+xml'))
+  .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
+  .replace('<script defer src="assets/app.js"></script>','')
+  .replace('</body>',()=>'<script type="text/plain" id="licenses">'+notices+'</script><script>'+js+'</script></body>');
+fs.writeFileSync('my2026moments.html',html);
+// Keep the previous local link usable.
+fs.writeFileSync('Plivka.html',html);

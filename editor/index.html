@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my 2026 in moments — твій рік у 12 кадрах</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="assets/mark.svg">
+<script defer src="assets/app.js"></script>
+</head>
+<body>
+<header><div class="bar wrap">
+  <div class="brand"><img src="assets/mark.svg" width="40" height="40" alt=""><span>my <span class="year">2026</span> in moments</span></div>
+  <div class="privacy"><i data-icon="LockKeyhole"></i>Усі файли залишаються на пристрої</div>
+  <button class="primary" id="export" disabled><i data-icon="Download"></i>Експортувати</button>
+</div></header>
+<main class="wrap" data-format="3:4">
+  <div class="work">
+    <section class="player" id="player" aria-label="Перегляд відео">
+      <div class="stage" id="stage">
+        <canvas id="preview" width="720" height="960" aria-label="Відео з ваших фотографій"></canvas>
+        <button class="empty" id="empty" hidden><i data-icon="ImagePlus"></i>Вибрати фото й відео</button>
+      </div>
+      <div class="controls">
+        <button id="back" title="Попередній кадр" aria-label="Попередній кадр"><i data-icon="SkipBack"></i></button>
+        <button id="play" title="Відтворити" aria-label="Відтворити"><i data-icon="Play"></i></button>
+        <button id="next" title="Наступний кадр" aria-label="Наступний кадр"><i data-icon="SkipForward"></i></button>
+        <span class="time" id="now"></span>
+        <input id="seek" type="range" aria-label="Позиція у відео" min="0" max="100" value="0">
+        <span class="time" id="total"></span>
+        <button id="full" title="На весь екран" aria-label="На весь екран"><i data-icon="Maximize"></i></button>
+      </div>
+    </section>
+    <section class="photos card" aria-label="Фото та відео">
+      <div class="line">
+        <h2>Кадри <span id="count" aria-live="polite"></span></h2><span id="demo">Демо</span>
+        <button id="clear" class="quiet push" title="Видалити всі кадри" aria-label="Видалити всі кадри"><i data-icon="Trash2"></i></button>
+        <button class="soft" id="add"><i data-icon="Plus"></i>Додати фото й відео</button>
+        <input hidden id="images" type="file" multiple accept="image/*,video/*,.heic,.avif,.mov,.m4v,.mkv">
+      </div>
+      <div id="strip" aria-label="Порядок кадрів"></div>
+      <div class="hints">
+        <span class="hint" id="monthHint"></span>
+        <span class="hint" id="reorderHint"><i data-icon="GripHorizontal"></i>Перетягніть, щоб змінити порядок</span>
+      </div>
+      <div id="clip" hidden>
+        <div class="line"><h2 id="clipName"></h2><span class="muted push" id="clipDuration"></span></div>
+        <div class="trims">
+          <label>Початок, с<input type="number" id="trim" step="0.01" min="0"></label>
+          <label>Кінець, с<input type="number" id="end" step="0.01" min="0"></label>
+          <label id="levelLabel">Оригінальний звук<input type="range" id="level" min="0" max="100"></label>
+        </div>
+        <div id="silent" class="hint" hidden></div>
+      </div>
+    </section>
+  </div>
+  <aside class="card" aria-label="Налаштування">
+    <section>
+      <h2><i data-icon="Ratio"></i>Формат кадру</h2>
+      <div id="aspect" class="formats" role="group" aria-label="Формат кадру">
+        <button aria-pressed="true"><b style="width:18px;height:24px"></b>3:4</button>
+        <button aria-pressed="false"><b style="width:14px;height:23px"></b>9:16</button>
+        <button aria-pressed="false"><b style="width:19px;height:19px"></b>1:1</button>
+      </div>
+    </section>
+    <section>
+      <h2><i data-icon="Type"></i>Текст на відео</h2>
+      <div class="captions">
+        <label>Ліворуч<input id="left" type="text" value="my 2026" placeholder="Без напису" maxlength="52" autocapitalize="off" autocomplete="off"></label>
+        <label>Праворуч<input id="right" type="text" value="in moments" placeholder="Без напису" maxlength="52" autocapitalize="off" autocomplete="off"></label>
+      </div>
+    </section>
+    <section>
+      <div class="line"><h2><i data-icon="Music2"></i>Музика</h2><input id="musicOn" class="push" type="checkbox" role="switch" aria-label="Фонова музика" checked></div>
+      <div id="track">
+        <div class="line"><i data-icon="Volume2"></i><input type="range" aria-label="Гучність музики" id="volume" min="0" max="100" value="65"></div>
+        <div class="line muted">Фото в ритм музики <span class="push">16,04 с · 127 BPM</span></div>
+      </div>
+    </section>
+  </aside>
+</main>
+<div id="drop" hidden>Відпустіть фото або відео тут</div>
+<div id="notice" hidden role="status"></div>
+<dialog id="busy" aria-labelledby="status">
+  <h2 id="status"></h2><p id="details"></p>
+  <progress id="progress" max="1"></progress>
+  <div class="line"><button id="cancel" class="soft">Скасувати</button><a class="primary push" id="save" hidden>Зберегти відео</a></div>
+</dialog>
+<dialog id="confirm"><h2>Видалити всі кадри?</h2><p>Оригінали на пристрої залишаться.</p>
+  <form method="dialog" class="line"><button class="soft" value="no">Залишити</button><button class="primary push" value="yes">Видалити</button></form>
+</dialog>
+</body></html>

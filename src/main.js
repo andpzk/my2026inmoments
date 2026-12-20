@@ -1,0 +1,439 @@
+import {createIcons,createElement,LockKeyhole,Download,ImagePlus,SkipBack,Play,Pause,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2} from 'lucide';
+import {FPS,dimensions,timeline,draw} from './scene.js';
+import {samples,photo,soundtrack,encode} from './media.js';
+import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
+import trackUrl from '../Plivka-track-trimmed.wav';
+createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2}});
+const $=id=>document.getElementById(id);
+const MAX_ITEMS=12;
+const ctx=$('preview').getContext('2d',{alpha:false});
+let items=[],isDemo=true,frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
+let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
+const schedule=()=>timeline(items);
+const soundtrackOn=()=>$('musicOn').checked?music:null;
+const labels=()=>[$('left').value.trim(),$('right').value.trim()];
+const volume=()=>Number($('volume').value)/100;
+const modal=()=>$('busy').open||$('confirm').open;
+function notify(text){
+  clearTimeout(noticeTimer);
+  $('notice').textContent=text;
+  $('notice').hidden=false;
+  noticeTimer=setTimeout(()=>$('notice').hidden=true,4800);
+}
+function fill(input){
+  input.style.setProperty('--fill',(input.value-input.min)/(input.max-input.min)*100+'%');
+}
+function time(seconds){
+  const s=Math.floor(seconds);
+  const main=[Math.floor(s/60),s%60].map(x=>String(x).padStart(2,'0')).join(':');
+  return clock.frames<FPS && clock.frames>0 ? main+','+Math.floor(seconds*10)%10 : main;
+}
+const decoder=new Frames(true);
+let pending=null,decoding=false,version=0;
+async function previewVideo(){
+  if(decoding)return;
+  decoding=true;
+  try{
+    while(pending){
+      const job=pending;
+      pending=null;
+      const images=job.items.map(p=>p.bitmap);
+      try{
+        await decoder.update(job.items,images,job.clock,job.shot,job.frame);
+        if(job.version===version&&(!pending||(playing&&pending.shot.index===job.shot.index)))draw(ctx,images,job.shot,labels());
+      }catch(e){
+        if(job.version===version){pause();notify('Не вдалося прочитати кадр відео.')}
+      }
+    }
+  }finally{decoding=false}
+}
+function showClip(){
+  const item=items[active];
+  $('clip').hidden=!item?.video;
+  if(!item?.video)return;
+  $('clipName').textContent=item.name;
+  $('clipDuration').textContent='У кадрі '+((clock.ends[active]-clock.starts[active])/FPS).toFixed(2).replace('.',',')+' с';
+  $('trim').value=item.trim.toFixed(2);
+  $('end').value=item.end.toFixed(2);
+  $('trim').max=$('end').max=item.duration.toFixed(2);
+  $('levelLabel').hidden=!item.sound;
+  $('silent').hidden=!!item.sound;
+  $('silent').textContent=item.unreadable?'Браузер не прочитав звукову доріжку.':'Відео без звуку';
+  $('level').value=item.level*100;
+  fill($('level'));
+}
+for(const key of ['trim','end'])$(key).onchange=async()=>{
+  const item=items[active],n=$(key).valueAsNumber;
+  if(!item?.video)return;
+  pause();
+  const value=Math.min(n,item.duration);
+  if(!Number.isFinite(value)||value<0||(key==='trim'?item.end-value:value-item.trim)<1/FPS){
+    notify('Кінець фрагмента має бути пізніше за початок.');showClip();return;
+  }
+  const trim=key==='trim'?value:item.trim;
+  if(needsAudio(item,trim,key==='end'?value:item.end)){
+    const signal=busy('Готуємо звук фрагмента…');
+    try{await loadAudio(item,trim,signal)}
+    catch{showClip();return}
+    finally{finish()}
+  }
+  item[key]=value;
+  decoder.clear();version++;
+  frame=schedule().starts[active];
+  settings();showClip();
+};
+$('level').oninput=()=>{
+  pause();
+  items[active].level=Number($('level').value)/100;
+  fill($('level'));
+};
+function paint(){
+  const shot=clock.at(frame);
+  if(items.slice(shot.first,shot.index+1).some(p=>p.video)){
+    pending={items:[...items],shot,clock,frame:Math.min(frame,clock.frames-1),version};
+    previewVideo();
+  }else{
+    version++;pending=null;
+    if(decoder.state.size)decoder.clear();
+    if(items.length)draw(ctx,items.map(p=>p.bitmap),shot,labels());
+  }
+  if(active!==shot.index && items.length){
+    const strip=$('strip');
+    strip.children[active]?.classList.remove('active');
+    active=shot.index;
+    showClip();
+    const tile=strip.children[active];
+    tile.classList.add('active');
+    const rect=tile.getBoundingClientRect(), box=strip.getBoundingClientRect();
+    if(rect.right>box.right||rect.left<box.left)strip.scrollLeft+=rect.left-box.left-box.width/2+rect.width/2;
+    if(rect.bottom>box.bottom||rect.top<box.top)strip.scrollTop+=rect.top-box.top-box.height/2+rect.height/2;
+  }
+  $('now').textContent=time(frame/FPS);
+  $('seek').value=frame;
+  fill($('seek'));
+}
+function settings(){
+  clock=schedule();
+  frame=Math.min(clock.frames,frame);
+  $('total').textContent=time(clock.frames/FPS);
+  $('seek').max=clock.frames||1;
+  fill($('volume'));
+  document.querySelector('main').dataset.format=aspect;
+  const [w,h]=dimensions(aspect,720);
+  if(ctx.canvas.width!==w||ctx.canvas.height!==h){
+    ctx.canvas.width=w;ctx.canvas.height=h;
+  }
+  paint();
+}
+function setIcon(btn,icon,title){
+  btn.replaceChildren(createElement(icon));
+  btn.title=title;
+  btn.setAttribute('aria-label',title);
+}
+function pause(){
+  if(!playing)return;
+  playing=false;
+  cancelAnimationFrame(raf);
+  if(voice){voice.stop();voice=null}
+  setIcon($('play'),Play,'Відтворити');
+}
+async function toggle(){
+  if(!items.length||modal())return;
+  if(playing)return pause();
+  if(frame>=clock.frames){frame=0;paint()}
+
+  playing=true;
+  setIcon($('play'),Pause,'Призупинити');
+  if(soundtrackOn()||items.some(item=>item.sound)){
+    context??=new AudioContext();
+    await context.resume();
+    if(!playing)return;
+    voice=soundtrack(context,items,clock,soundtrackOn(),frame/FPS,volume());
+  }
+  const from=performance.now()-frame*1000/FPS;
+  function tick(t){
+    if(!playing)return;
+    const next=Math.max(0,Math.min(clock.frames,Math.floor((t-from)*FPS/1000)));
+    if(next!==frame){frame=next;paint()}
+    if(frame===clock.frames)pause();
+    else raf=requestAnimationFrame(tick);
+  }
+  raf=requestAnimationFrame(tick);
+}
+function jump(i){
+  pause();
+  frame=clock.jump(Math.max(0,Math.min(items.length-1,i)));
+  paint();
+}
+$('back').onclick=()=>jump(active-1);
+$('next').onclick=()=>jump(active+1);
+$('play').onclick=$('preview').onclick=toggle;
+$('seek').oninput=()=>{pause();frame=Number($('seek').value);paint()};
+$('volume').oninput=()=>{
+  fill($('volume'));
+  if(voice?.gain)voice.gain.gain.value=volume();
+};
+
+$('musicOn').onchange=()=>{
+  const running=playing;
+  pause();
+  $('volume').disabled=!$('musicOn').checked;
+  if(running)toggle();
+};
+$('left').oninput=$('right').oninput=paint;
+const formats=[...$('aspect').children];
+for(const btn of formats)btn.onclick=()=>{
+  formats.forEach(b=>b.setAttribute('aria-pressed',String(btn===b)));
+  aspect=btn.textContent.trim();
+  settings();
+};
+function fullIcon(){
+  const full=document.fullscreenElement||$('player').classList.contains('expanded');
+  setIcon($('full'),full?Minimize:Maximize,full?'Згорнути':'На весь екран');
+}
+$('full').onclick=async()=>{
+  if(document.fullscreenElement)return document.exitFullscreen();
+  try{await $('player').requestFullscreen()}
+  catch{$('player').classList.toggle('expanded');fullIcon()}
+};
+document.onfullscreenchange=fullIcon;
+document.addEventListener('keydown',e=>{
+  if(modal()||e.target.matches('input,textarea'))return;
+  if(e.key==='Escape'){$('player').classList.remove('expanded');fullIcon()}
+  if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();toggle()}
+});
+
+function reorder(from,to){
+  if(to<0||to>=items.length||to===from)return;
+  pause();
+  items.splice(to,0,items.splice(from,1)[0]);
+  rebuild(to);
+  $('strip').children[to].focus({preventScroll:true});
+}
+let drag=-1;
+function remove(i){
+  pause();
+  release(items.splice(i,1)[0]);
+  rebuild(Math.min(i,items.length-1));
+}
+function thumbnail({bitmap,name,video,duration},index){
+  const tile=document.createElement('button');
+  tile.className='tile';
+  tile.title=name+' · Стрілки для переміщення, Delete для видалення';
+  tile.setAttribute('aria-label',(video?'Відео ':'Фото ')+(index+1)+' '+name);
+  tile.draggable=true;
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=200;
+  const side=Math.min(bitmap.width,bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,200,200);
+  const number=document.createElement('small');
+  number.textContent=index+1;
+  if(video){tile.classList.add('video');number.replaceChildren(createElement(Play),time(duration))}
+  const del=document.createElement('span');
+  del.append(createElement(X));
+  del.title='Видалити кадр';
+  tile.append(canvas,number,del);
+  tile.onclick=e=>del.contains(e.target)?remove(index):jump(index);
+  tile.onkeydown=e=>{
+    if(['Delete','Backspace'].includes(e.key)){e.preventDefault();remove(index)}
+    if(['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();reorder(index,index+(e.key==='ArrowLeft'?-1:1))}
+  };
+  tile.ondragstart=e=>{
+    pause();drag=index;e.dataTransfer.setData('text/plain',String(index));e.dataTransfer.effectAllowed='move';
+  };
+  tile.ondragover=e=>{
+    if(drag<0)return;
+    e.preventDefault();
+    tile.classList.add('over');
+  };
+  tile.ondragleave=()=>tile.classList.remove('over');
+  tile.ondrop=e=>{
+    if(drag<0)return;
+    e.preventDefault();tile.classList.remove('over');reorder(drag,index);drag=-1;
+  };
+  tile.ondragend=()=>{drag=-1;document.querySelectorAll('.over').forEach(t=>t.classList.remove('over'))};
+  return tile;
+}
+const strip=$('strip');
+let held,origin,target;
+function endTouch(){
+  clearTimeout(held);
+  target?.classList.remove('over');
+  origin=target=null;
+}
+strip.addEventListener('touchstart',e=>{
+  endTouch();
+  const tile=e.target.closest('.tile');
+  if(tile)held=setTimeout(()=>{origin=tile;tile.classList.add('over');target=tile},350);
+},{passive:true});
+strip.addEventListener('touchmove',e=>{
+  if(!origin){clearTimeout(held);return}
+  e.preventDefault();
+  const finger=e.touches[0],box=strip.getBoundingClientRect();
+  if(finger.clientX>box.right-20)strip.scrollLeft+=12;
+  if(finger.clientX<box.left+20)strip.scrollLeft-=12;
+  target?.classList.remove('over');
+  target=document.elementFromPoint(finger.clientX,finger.clientY)?.closest('.tile');
+  target?.classList.add('over');
+},{passive:false});
+strip.addEventListener('touchend',()=>{
+  if(origin&&target)reorder([...strip.children].indexOf(origin),[...strip.children].indexOf(target));
+  endTouch();
+});
+strip.ontouchcancel=endTouch;
+strip.oncontextmenu=e=>e.preventDefault();
+function rebuild(selected=0){
+  decoder.clear();pending=null;version++;
+  $('clip').hidden=true;
+
+  active=-1;
+  strip.replaceChildren(...items.map(thumbnail));
+  const empty=!items.length;
+  const full=!isDemo&&items.length>=MAX_ITEMS;
+  $('count').textContent=items.length+' / '+MAX_ITEMS;
+  $('add').disabled=full;
+  strip.classList.toggle('dense',items.length>10);
+  $('monthHint').textContent=full?'Щоб додати інший кадр, видаліть один із наявних.':'До 12 кадрів — по одному на місяць';
+  $('demo').hidden=!isDemo||empty;
+  $('empty').hidden=!empty;
+  $('preview').hidden=empty;
+  strip.hidden=empty;
+  $('reorderHint').hidden=items.length<2;
+  for(const id of ['clear','export','play','back','next','seek','full'])$(id).disabled=empty;
+  frame=schedule().jump(Math.max(0,selected));
+  settings();
+}
+$('clear').onclick=()=>{pause();$('confirm').showModal()};
+$('confirm').onclose=()=>{
+  if($('confirm').returnValue!=='yes')return;
+  $('confirm').returnValue='no';
+  items.forEach(release);
+  items=[];isDemo=false;rebuild();
+};
+function busy(title){
+  pause();
+  abort=new AbortController();
+  $('status').textContent=title;
+  $('details').textContent='';
+  $('save').hidden=true;
+  $('cancel').textContent='Скасувати';
+  $('progress').hidden=false;
+  $('progress').removeAttribute('value');
+  $('busy').showModal();
+  return abort.signal;
+}
+function finish(){
+  abort=null;
+  $('busy').close();
+}
+function cancel(){
+  if(abort){
+    abort.abort();
+    $('status').textContent='Скасовуємо…';
+  }else finish();
+}
+$('cancel').onclick=cancel;
+$('busy').oncancel=e=>{e.preventDefault();cancel()};
+$('busy').onclose=()=>{if(url){URL.revokeObjectURL(url);url=null}};
+async function load(files){
+  if(modal()||!files.length)return;
+  const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
+  const images=files.filter(f=>isVideo(f)||f.type.startsWith('image/')||/\.(heic|heif|avif|webp|jpg|jpeg|png)$/i.test(f.name));
+  if(!images.length)return notify('Виберіть фото або відео.');
+  const room=MAX_ITEMS-(isDemo?0:items.length);
+  if(room<=0)return notify('Уже є 12 кадрів. Видаліть один, щоб додати інший.');
+  const signal=busy('Додаємо файли…');
+  const incoming=[],messages=[];
+  let failed=0;
+  try{
+    for(const file of images){
+      if(incoming.length===room)break;
+      signal.throwIfAborted();
+      const n=incoming.length+failed;
+      const limit=Math.min(images.length,room+failed);
+      $('details').textContent='Файл '+(n+1)+' з '+limit;
+      $('progress').value=n/limit;
+      try{
+        if(isVideo(file)){
+          const item=await clip(file,signal);
+          incoming.push(item);
+          if(item.unreadable)messages.push('Звук відео не підтримується браузером.');
+          continue;
+        }
+        const bitmap=await photo(file,1152);
+        incoming.push({file,bitmap,name:file.name});
+      }catch{failed++}
+    }
+    if(failed)messages.push('Пропущено файлів — '+failed+'. Спробуйте JPEG або MP4 з H.264.');
+    const skipped=images.length-failed-incoming.length;
+    if(skipped)messages.push('Ліміт — 12 кадрів. Кількість пропущених файлів — '+skipped+'.');
+    signal.throwIfAborted();
+    if(incoming.length){
+      if(isDemo){items.forEach(p=>p.bitmap.close());items=[];isDemo=false}
+      const start=items.length;
+      items.push(...incoming);rebuild(start);
+    }
+    if(messages.length)notify(messages.join(' '));
+  }catch(e){
+    incoming.forEach(release);
+    if(!signal.aborted)notify('Не вдалося додати файли.');
+  }finally{finish()}
+}
+$('images').onchange=e=>{load([...e.target.files]);e.target.value=''};
+$('empty').onclick=$('add').onclick=()=>$('images').click();
+document.addEventListener('dragover',e=>{
+  if(e.dataTransfer.types.includes('Files')){e.preventDefault();$('drop').hidden=modal()}
+});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').hidden=true});
+document.addEventListener('drop',e=>{
+  e.preventDefault();$('drop').hidden=true;
+  if(e.dataTransfer.files.length)load([...e.dataTransfer.files]);
+});
+$('export').onclick=async()=>{
+  const signal=busy('Готуємо відео…');
+  const [width,height]=dimensions(aspect,2160);
+  const info=width+' × '+height+' · 24 кадри/с';
+  $('details').textContent=info;
+  try{
+    await document.fonts.ready;
+    const {blob,ext}=await encode({items,width,height,timeline:clock,labels:labels(),music:soundtrackOn(),volume:volume(),signal,
+      progress:(p,format)=>{
+        $('status').textContent='Експортуємо '+format.toUpperCase()+' · '+Math.floor(p*100)+'%';
+        $('progress').value=p;
+      }
+    });
+    signal.throwIfAborted();
+    url=URL.createObjectURL(blob);
+    $('save').href=url;
+    $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
+    $('save').hidden=false;
+    $('status').textContent='Відео готове';
+    $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+' МБ';
+  }catch(e){
+    if(signal.aborted)return finish();
+    $('status').textContent='Експорт не завершено';
+    $('details').textContent=e.message;
+  }
+  abort=null;
+  $('progress').hidden=true;
+  $('cancel').textContent='Закрити';
+};
+async function init(){
+  try{
+    try{
+      const bytes=await (await fetch(trackUrl)).arrayBuffer();
+      music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);
+    }catch{
+      $('musicOn').checked=false;
+      $('musicOn').disabled=$('volume').disabled=true;
+      notify('Не вдалося прочитати вбудовану музику. Відкрийте редактор у Chrome або Edge.');
+    }
+    const demo=await samples();
+    if(!isDemo||modal()){demo.forEach(p=>p.bitmap.close());return}
+    items=demo;
+    rebuild(0);
+    await document.fonts.ready;
+    paint();
+  }catch(error){console.error(error);rebuild()}
+}
+init();
