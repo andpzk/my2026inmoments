@@ -9,6 +9,7 @@ const MAX_ITEMS=12;
 const ctx=$('preview').getContext('2d',{alpha:false});
 let items=[],isDemo=true,frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
+let nativeTrack,previousSession,playId=0;
 const schedule=()=>timeline(items);
 const soundtrackOn=()=>$('musicOn').checked?music:null;
 const labels=()=>[$('left').value.trim(),$('right').value.trim()];
@@ -178,22 +179,91 @@ function setIcon(btn,icon,title){
 function pause(){
   if(!playing)return;
   playing=false;
+  playId++;
   cancelAnimationFrame(raf);
   if(voice){voice.stop();voice=null}
+  if(previousSession!==undefined){
+    try{navigator.audioSession.type=previousSession}catch{}
+    previousSession=undefined;
+  }
   setIcon($('play'),Play,'Відтворити');
 }
+function requestPlayback(){
+  // Tell iOS that the user is starting media, rather than playing a UI sound.
+  try{
+    const session=navigator.audioSession;
+    if(!session)return false;
+    previousSession=session.type;
+    session.type='playback';
+    return session.type==='playback';
+  }catch{return false}
+}
+function nativeVolume(){
+  nativeTrack.muted=volume()===0;
+  nativeTrack.volume=volume();
+}
+function startNative(offset){
+  // The bundler's audio/wave data URL is rejected by some media elements.
+  nativeTrack??=new Audio(trackUrl.replace('data:audio/wave;','data:audio/wav;'));
+  nativeVolume();
+  nativeTrack.currentTime=offset;
+  voice={stop:()=>nativeTrack.pause(),setVolume:nativeVolume};
+  return nativeTrack.play();
+}
+function startAudio(){
+  const playback=requestPlayback();
+  const offset=frame/FPS;
+  const hasClips=items.some(item=>item.sound&&item.level);
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const wantTrack=$('musicOn').checked;
+  const useNative=wantTrack&&(!music||!window.AudioContext||(!playback&&appleMobile));
+  if(useNative&&!hasClips)return startNative(offset);
+  if(!context||context.state==='closed'){
+    context=new AudioContext();
+    context.onstatechange=()=>{
+      if(context.state==='interrupted'&&playing)pause();
+    };
+  }
+  // Start both the context and the sources inside the original tap handler.
+  const resumed=context.resume();
+  voice=soundtrack(context,items,clock,useNative?null:soundtrackOn(),offset,volume());
+  if(useNative){
+    const clips=voice;
+    const started=startNative(offset);
+    voice.stop=()=>{nativeTrack.pause();clips.stop()};
+    return Promise.all([resumed,started]);
+  }
+  return resumed;
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+window.addEventListener('pagehide',pause);
 async function toggle(){
   if(!items.length||modal())return;
   if(playing)return pause();
   if(frame>=clock.frames){frame=0;paint()}
 
   playing=true;
+  const id=++playId;
   setIcon($('play'),Pause,'Призупинити');
-  if(soundtrackOn()||items.some(item=>item.sound)){
-    context??=new AudioContext();
-    await context.resume();
-    if(!playing)return;
-    voice=soundtrack(context,items,clock,soundtrackOn(),frame/FPS,volume());
+  if($('musicOn').checked||items.some(item=>item.sound&&item.level)){
+    let timeout;
+    try{
+      await Promise.race([startAudio(),new Promise((_,reject)=>{timeout=setTimeout(reject,4000)})]);
+    }catch{
+      if(playId===id){
+        pause();
+        if(!music){
+          $('musicOn').checked=false;
+          $('volume').disabled=true;
+          notify('Браузер не відтворив музику. Натисніть ▶ для перегляду без неї.');
+        }else{
+          notify('Не вдалося запустити звук. Натисніть ▶ ще раз або відкрийте сайт у Safari чи Chrome.');
+        }
+      }
+      return;
+    }finally{clearTimeout(timeout)}
+    if(playId!==id)return;
   }
   const from=performance.now()-frame*1000/FPS;
   function tick(t){
@@ -217,6 +287,7 @@ $('seek').oninput=()=>{pause();frame=Number($('seek').value);paint()};
 $('volume').oninput=()=>{
   fill($('volume'));
   if(voice?.gain)voice.gain.gain.value=volume();
+  voice?.setVolume?.();
 };
 
 $('musicOn').onchange=()=>{
@@ -435,6 +506,10 @@ document.addEventListener('drop',e=>{
   if(e.dataTransfer.files.length)load([...e.dataTransfer.files]);
 });
 $('export').onclick=async()=>{
+  if($('musicOn').checked&&!music){
+    notify('Браузер не може додати музику до файлу. Відкрийте сайт у Safari чи Chrome або вимкніть музику.');
+    return;
+  }
   const signal=busy('Готуємо відео…');
   const [width,height]=dimensions(aspect,2160);
   const info=width+' × '+height+' · 24 кадри/с';
@@ -469,9 +544,8 @@ async function init(){
       const bytes=await (await fetch(trackUrl)).arrayBuffer();
       music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);
     }catch{
-      $('musicOn').checked=false;
-      $('musicOn').disabled=$('volume').disabled=true;
-      notify('Не вдалося прочитати вбудовану музику. Відкрийте редактор у Chrome або Edge.');
+      // A native audio element can still play the track if Web Audio decoding is unavailable.
+      music=null;
     }
     const demo=await samples();
     if(!isDemo||modal()){demo.forEach(p=>p.bitmap.close());return}
