@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {timeline,trackFrames,FPS,dimensions,draw} from '../src/scene.js';
 
 // Matching portrait inputs should settle with all four edges in the frame.
-for(const short of [720,2160]){
+for(const short of [720,1080]){
   const [width,height]=dimensions('3:4',short);
   const portrait={width:3024,height:4032};
   const bounds=[];

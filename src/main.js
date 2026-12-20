@@ -6,6 +6,8 @@ import trackUrl from '../Plivka-track-trimmed.wav';
 createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight}});
 const $=id=>document.getElementById(id);
 const MAX_ITEMS=12;
+const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
+  (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const ctx=$('preview').getContext('2d',{alpha:false});
 let items=[],isDemo=true,frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
@@ -214,8 +216,6 @@ function startAudio(){
   const playback=requestPlayback();
   const offset=frame/FPS;
   const hasClips=items.some(item=>item.sound&&item.level);
-  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
-    (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const wantTrack=$('musicOn').checked;
   const useNative=wantTrack&&(!music||!window.AudioContext||(!playback&&appleMobile));
   if(useNative&&!hasClips)return startNative(offset);
@@ -432,6 +432,8 @@ function busy(title){
   $('status').textContent=title;
   $('details').textContent='';
   $('save').hidden=true;
+  $('save').textContent='Зберегти відео';
+  $('photosSave').hidden=$('saveHint').hidden=true;
   $('cancel').textContent='Скасувати';
   $('progress').hidden=false;
   $('progress').removeAttribute('value');
@@ -450,7 +452,40 @@ function cancel(){
 }
 $('cancel').onclick=cancel;
 $('busy').oncancel=e=>{e.preventDefault();cancel()};
-$('busy').onclose=()=>{if(url){URL.revokeObjectURL(url);url=null}};
+$('busy').onclose=()=>{
+  $('photosSave').onclick=null;
+  $('save').removeAttribute('href');
+  if(url){URL.revokeObjectURL(url);url=null}
+};
+function offerPhotos(blob,ext){
+  if(!appleMobile||ext!=='mp4')return;
+  const button=$('photosSave'),hint=$('saveHint');
+  hint.hidden=false;
+  hint.textContent='Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».';
+  let files;
+  try{
+    files=[new File([blob],$('save').download,{type:'video/mp4'})];
+    if(!navigator.share||!navigator.canShare?.({files}))return;
+  }catch{return}
+  $('save').textContent='Завантажити файл';
+  button.hidden=button.disabled=false;
+  const instruction='У меню «Поділитися» вибери «Зберегти відео».';
+  hint.textContent=instruction;
+  // iOS requires a fresh tap after encoding. Share only the video file.
+  button.onclick=async function shareVideo(){
+    button.disabled=true;
+    hint.textContent=instruction;
+    try{
+      await navigator.share({files});
+    }catch(error){
+      if(error.name!=='AbortError'&&button.onclick===shareVideo){
+        hint.textContent='Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».';
+      }
+    }finally{
+      if(button.onclick===shareVideo)button.disabled=false;
+    }
+  };
+}
 async function load(files){
   if(modal()||!files.length)return;
   const isVideo=f=>f.type.startsWith('video/')||/\.(mp4|mov|m4v|webm|mkv)$/i.test(f.name);
@@ -511,7 +546,7 @@ $('export').onclick=async()=>{
     return;
   }
   const signal=busy('Готуємо відео…');
-  const [width,height]=dimensions(aspect,2160);
+  const [width,height]=dimensions(aspect,1080);
   const info=width+' × '+height+' · 24 кадри/с';
   $('details').textContent=info;
   try{
@@ -527,6 +562,7 @@ $('export').onclick=async()=>{
     $('save').href=url;
     $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
     $('save').hidden=false;
+    offerPhotos(blob,ext);
     $('status').textContent='Відео готове';
     $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+' МБ';
   }catch(e){

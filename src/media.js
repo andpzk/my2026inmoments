@@ -162,7 +162,7 @@ export async function encode(options){
   const {music,width,height,volume,signal,timeline}=options;
   const hasSound=music||options.items.some(item=>item.sound&&item.level);
   const candidates=await formats(width,height,hasSound);
-  if(!candidates.length)throw Error('Цей браузер не підтримує експорт у 4K. Спробуйте актуальний Chrome або Edge.');
+  if(!candidates.length)throw Error('Цей браузер не підтримує експорт у 1080p. Спробуйте актуальний Chrome або Edge.');
   let mix=null;
   if(hasSound){
     const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);
@@ -177,5 +177,5 @@ export async function encode(options){
       console.warn('Помилка кодування',codec.video,error);
     }
   }
-  throw Error('Не вдалося закодувати відео в 4K. Закрийте зайві вкладки й повторіть спробу.');
+  throw Error('Не вдалося закодувати відео в 1080p. Закрийте зайві вкладки й повторіть спробу.');
 }

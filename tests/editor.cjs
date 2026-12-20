@@ -119,11 +119,11 @@ async function run(){
   }
   if(process.env.CAPTIONS_ONLY){
     await click('#aspect button:nth-child(2)');
-    await testExport(2160,3840,true,385);
+    await testExport(1080,1920,true,385);
     await page.fill('#left','моє літо');
     await page.fill('#right','2026');
     await click('#aspect button:first-child');
-    await testExport(2160,2880,true,385);
+    await testExport(1080,1440,true,385);
     assert.deepEqual(errors,[]);
     console.log('Captions OK');
     return;
@@ -166,14 +166,14 @@ async function run(){
       assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
       await page.screenshot({path:join(dir,'limit-'+width+'.png'),fullPage:true});
     }
-    await testExport(2160,2880,true,385);
+    await testExport(1080,1440,true,385);
     await click('#clear');await click('#confirm .primary');await page.waitForSelector('#empty');
     await verify(0);await load(files.slice(0,3));await verify(3);
     assert.deepEqual(errors,[]);
     console.log('Limit OK');
     return;
   }
-  await testExport(2160,2880,true,385);
+  await testExport(1080,1440,true,385);
   await click('#play');await page.waitForTimeout(550);await click('#play');
   assert(+await page.inputValue('#seek')>0);
   await slide('#seek',100);
@@ -200,14 +200,14 @@ async function run(){
    console.log(await page.innerText('#busy'));
    assert(await page.isVisible('#save'));
    const [dl]=await Promise.all([page.waitForEvent('download'),click('#save')]);
-   const output=join(dir,(process.env.CAPTIONS_ONLY?'edge-':process.env.LIMIT_ONLY?'12-':sound?(h===3840?'check-':''):'silent-')+dl.suggestedFilename());
+   const output=join(dir,(process.env.CAPTIONS_ONLY?'edge-':process.env.LIMIT_ONLY?'12-':sound?(h===1920?'check-':''):'silent-')+dl.suggestedFilename());
    await dl.saveAs(output);
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-show_format','-of','json',output]));
    const video=probe.streams.find(x=>x.codec_type==='video'),audio=probe.streams.find(x=>x.codec_type==='audio');
    console.log(w,h,video.codec_name,audio?.codec_name,video.nb_read_frames,probe.format.duration);
    assert.deepEqual([video.width,video.height,+video.nb_read_frames,!!audio],[w,h,frames,sound]);
    assert(Math.abs(+probe.format.duration-frames/24)<.08);
-   if(sound&&h===2880){
+   if(sound&&h===1440){
      const raw=execFileSync('ffmpeg',['-v','error','-i',output,'-frames:v','2','-vf','scale=90:160','-pix_fmt','gray','-f','rawvideo','-']);
      assert.equal(raw.length,28800);
      let delta=0;
@@ -222,10 +222,10 @@ async function run(){
    }
    await click('#cancel');
   }
-  await testExport(2160,3840,true,385);
+  await testExport(1080,1920,true,385);
   await click('#musicOn');assert(await page.isDisabled('#volume'));
   await click('#aspect button:last-child');
-  await testExport(2160,2160,false,385);
+  await testExport(1080,1080,false,385);
 
   await click('#export');await click('#cancel');await wait();
   await click('#clear');await click('#confirm .primary');

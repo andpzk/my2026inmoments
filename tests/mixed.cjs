@@ -34,7 +34,7 @@ async function run(){
    const probe=JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_streams','-show_format','-of','json',output]));
    const video=probe.streams.find(x=>x.codec_type==='video'),audio=probe.streams.find(x=>x.codec_type==='audio');
    assert.equal(+video.nb_read_frames,expected);
-   assert.deepEqual([video.width,video.height],[2160,2880]);
+   assert.deepEqual([video.width,video.height],[1080,1440]);
    assert.equal(audio?.codec_name,'aac');
    assert(Math.abs(+probe.format.duration-expected/24)<.08);
    return output;
@@ -69,7 +69,7 @@ async function run(){
      await page.screenshot({path:join(dir,'mixed-mobile.png'),fullPage:true});
      await page.setViewportSize({width:1366,height:900});
      await click('#aspect button:first-child');
-     const file=await exportFile('mixed-12-4K');
+     const file=await exportFile('mixed-12-1080p');
      const pcm=ff('-i',file,'-vn','-ar','48000','-ac','1','-f','f32le','-');
      function spectrum(time){
        let a=0,b=0,sq=0;
@@ -117,7 +117,7 @@ async function run(){
    await slide('#seek',135);await page.waitForTimeout(300);
    assert.equal(await page.locator('.tile.active').getAttribute('aria-label'),'Відео 6 test5.mp4');
    assert.equal(await page.isVisible('#notice'),false);
-   const allVideos=await exportFile('videos-12-4K');
+   const allVideos=await exportFile('videos-12-1080p');
    const audio=ff('-i',allVideos,'-vn','-ar','48000','-ac','1','-f','f32le','-');
    let re=0,im=0;
    for(let i=24000;i<33600;i++){
