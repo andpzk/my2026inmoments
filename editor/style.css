@@ -107,8 +107,8 @@ body:has(#welcome[open]){overflow:hidden}
 #instagram{color:white;background:linear-gradient(105deg,#bf3e28,#c22369 45%,#7732c4);box-shadow:0 4px 12px #bc276923}
 #instagram:hover{filter:brightness(.94)}
 #instagram svg{width:22px;height:22px}
-#startEditing{margin-top:10px;color:var(--blue);background:var(--pale)}
-#startEditing:hover{background:#e1e8ff}
+#startEditing{color:white;background:var(--blue)}
+#startEditing:hover{background:#2643cf}
 @media(max-height:490px){.postcards{display:none}#welcome{padding-top:46px}}
 @media(prefers-reduced-motion:no-preference){
   #welcome[open]{animation:welcome-in .24s ease-out}

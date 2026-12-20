@@ -24,11 +24,32 @@ async function run(){
   assert(await page.isVisible('#welcome'));
   assert.equal(await page.getAttribute('#instagram','href'),'https://www.instagram.com/andpzk/');
   assert.equal(await page.getAttribute('#instagram','target'),'_blank');
+  assert.equal((await page.innerText('#instagram')).trim(),'Підписатися на автора');
+  assert(!await page.isVisible('#startEditing'));
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  assert(!await page.isVisible('#startEditing'));
   for(const [width,height] of [[1440,900],[320,568],[390,844],[844,390]]){
     await page.setViewportSize({width,height});
     assert(await page.locator('#welcome').evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     await page.screenshot({path:join(dir,'welcome-'+width+'.png'),animations:'disabled'});
   }
+  await page.setViewportSize({width:390,height:844});
+  await page.context().route('https://www.instagram.com/**',r=>r.fulfill({status:200,body:'Instagram test'}));
+  const [profile]=await Promise.all([page.waitForEvent('popup'),click('#instagram')]);
+  await profile.waitForLoadState();
+  assert.equal(profile.url(),'https://www.instagram.com/andpzk/');
+  assert(await page.isVisible('#welcome'));
+  assert.equal(await page.evaluate(()=>localStorage.getItem('my2026inmoments:welcome')),null);
+  await profile.close();
+  await page.bringToFront();
+  // Headless Chrome can leave the opener focused for the whole popup lifecycle.
+  await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+  assert(!await page.isVisible('#instagram'));
+  assert.equal((await page.innerText('#startEditing')).trim(),'Я підписався');
+  await page.screenshot({path:join(dir,'welcome-return.png'),animations:'disabled'});
+  await page.reload();
+  await page.waitForSelector('#startEditing:visible');
+  assert(!await page.isVisible('#instagram'));
   await click('#startEditing');
   await page.waitForFunction(()=>localStorage.getItem('my2026inmoments:welcome')==='dismissed');
   await page.reload();

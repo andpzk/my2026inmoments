@@ -22,12 +22,42 @@ function welcome(){
   dialog.querySelectorAll('canvas').forEach((canvas,i)=>{
     canvas.getContext('2d').drawImage(tiles[order[i]],0,0);
   });
-  const dismiss=()=>dialog.close();
-  $('welcomeClose').onclick=$('startEditing').onclick=$('instagram').onclick=dismiss;
+  const instagram=$('instagram'), confirm=$('startEditing');
+  const pendingKey=key+':instagram';
+  const events=new AbortController();
+  // A return from Instagram only reveals the manual confirmation.
+  function returned(){
+    if(document.hidden||!dialog.open)return;
+    events.abort();
+    instagram.hidden=true;
+    $('welcomeMessage').textContent='Дякую за підтримку! Натисни «Я підписався», щоб перейти до редактора.';
+    confirm.hidden=false;
+    confirm.focus({preventScroll:true});
+  }
+  function waitForReturn(){
+    const options={signal:events.signal};
+    window.addEventListener('focus',returned,options);
+    window.addEventListener('pageshow',returned,options);
+    document.addEventListener('visibilitychange',returned,options);
+  }
+  instagram.onclick=()=>{
+    try{sessionStorage.setItem(pendingKey,'opened')}catch{}
+    waitForReturn();
+  };
+  $('welcomeClose').onclick=confirm.onclick=()=>dialog.close();
   dialog.onclose=()=>{
+    events.abort();
+    try{sessionStorage.removeItem(pendingKey)}catch{}
     try{localStorage.setItem(key,'dismissed')}catch{}
   };
   dialog.showModal();
+  // Mobile browsers may reload the tab after opening the Instagram app.
+  let returning=false;
+  try{returning=sessionStorage.getItem(pendingKey)==='opened'}catch{}
+  if(returning){
+    if(document.hidden)waitForReturn();
+    else returned();
+  }
 }
 function notify(text){
   clearTimeout(noticeTimer);
