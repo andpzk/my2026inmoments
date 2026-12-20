@@ -62,17 +62,23 @@ async function run(){
     await page.setViewportSize({width,height});
     assert(await page.locator('.bar').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'Header overflow at '+width);
     await page.evaluate(()=>scrollTo(0,0));
-    const exportButton=page.locator('#export');
-    const btn=await exportButton.boundingBox(),player=await page.locator('#player').boundingBox();
-    assert(Math.abs(btn.x-player.x)<1&&Math.abs(btn.width-player.width)<1);
-    assert(btn.y>=player.y+player.height&&btn.y+btn.height<=height,'Button below player at '+width);
-    if(width<=800){
-      await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-      const after=await exportButton.boundingBox();
-      assert(after.y>=0&&after.y+after.height<=height);
-      if(width===390)await page.screenshot({path:join(dir,'export-scrolled.png')});
-      await page.evaluate(()=>scrollTo(0,0));
-    }
+    assert.equal(await page.locator('#export').count(),1);
+    const exportButton=page.locator('header #export');
+    const btn=await exportButton.boundingBox(),header=await page.locator('header').boundingBox();
+    assert(btn.y>=0&&btn.y+btn.height<=header.height&&btn.x+btn.width<=width);
+    assert((await page.locator('#player').boundingBox()).y>=header.height);
+    await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
+    if(width<=800)assert(await page.evaluate(()=>scrollY>0));
+    assert.deepEqual(await exportButton.boundingBox(),btn);
+    assert(await exportButton.evaluate(el=>{
+      const r=el.getBoundingClientRect();
+      return el.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+    }));
+    if(width===390)await page.screenshot({path:join(dir,'export-scrolled.png')});
+    await page.evaluate(()=>scrollTo(0,0));
+    await page.locator('#player').evaluate(el=>el.classList.add('expanded'));
+    assert(await page.evaluate(()=>document.elementFromPoint(8,8).closest('#player')!==null));
+    await page.locator('#player').evaluate(el=>el.classList.remove('expanded'));
     await page.screenshot({path:join(dir,width+'.png'),fullPage:true});
     if(width>800)assert(await page.locator('#strip').evaluate(e=>e.scrollHeight<=e.clientHeight+1));
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
