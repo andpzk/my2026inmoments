@@ -12,6 +12,8 @@ async function check(browser,share){
   page.on('pageerror',e=>errors.push(e.message));
   if(!process.env.PREVIEW_URL)await page.route(url+'*',route=>route.fulfill({path:'my2026moments.html',contentType:'text/html'}));
   await page.addInitScript(share=>{
+    // Desktop Chrome exposes a picker even when emulating a WebView.
+    Object.defineProperty(window,'showSaveFilePicker',{value:undefined});
     document.addEventListener('click',e=>{
       if(e.target.closest('#save'))e.preventDefault();
     },true);
@@ -32,6 +34,7 @@ async function check(browser,share){
   await tap('#export');
   await page.waitForSelector('#save:visible',{timeout:120000});
   assert.equal(await page.isVisible('#photosSave'),share);
+  assert(!await page.isVisible('#phoneSave'));
   assert.match(await page.innerText('#saveHint'),/Instagram/);
   await tap('#save');
   assert.match(await page.innerText('#saveHint'),share?/Share video/:/Завантаження/);

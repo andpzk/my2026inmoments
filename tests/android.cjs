@@ -1,17 +1,70 @@
 const {chromium,devices}=require('playwright-core');
-const {pathToFileURL}=require('node:url');
 const {resolve,join}=require('node:path');
 const {execFileSync}=require('node:child_process');
 const fs=require('node:fs');
 const assert=require('node:assert/strict');
 const dir=resolve('tests/results');
-const url=process.env.PREVIEW_URL||pathToFileURL(resolve('my2026moments.html')).href;
+const url=process.env.PREVIEW_URL||'https://example.test/editor/';
+
+async function checkPhoneSave(page,format,uk){
+  const tap=()=>page.tap('#phoneSave');
+  assert.equal(await page.innerText('#phoneSave'),uk?'Зберегти на телефон':'Save to phone');
+  assert.match(await page.innerText('#saveHint'),uk?/папку «Відео»/:/Videos folder/);
+  await page.screenshot({path:join(dir,'phone-save-'+format+'.png')});
+  await tap();
+  assert.match(await page.innerText('#saveHint'),uk?/Збереження скасовано/:/Save cancelled/);
+  assert(await page.isVisible('#save'));
+  assert.equal(await page.evaluate(()=>window.pickerActive),true);
+  const options=await page.evaluate(()=>window.pickerOptions);
+  assert.equal(options.startIn,'videos');
+  assert.equal(options.suggestedName,'my2026moments-1080x1920.'+format);
+  assert.deepEqual(options.types[0].accept,{['video/'+format]:['.'+format]});
+  await page.evaluate(()=>window.saveMode='fail');
+  await tap();
+  await page.waitForFunction(()=>!document.querySelector('#phoneSave').disabled);
+  assert.match(await page.innerText('#saveHint'),uk?/Не вдалося зберегти/:/Could not save/);
+  assert(await page.isVisible('#save'));
+  await page.evaluate(()=>window.saveMode='write');
+  await tap();
+  await page.waitForFunction(()=>!!window.finishWrite||!document.querySelector('#phoneSave').disabled);
+  assert.equal(await page.innerText('#saveHint'),uk?'Зберігаємо відео…':'Saving video…');
+  assert(await page.isDisabled('#phoneSave'));
+  await page.evaluate(()=>window.finishWrite());
+  await page.waitForSelector('#saveHint.saved');
+  assert.equal(await page.innerText('#saveHint'),(uk?'Відео збережено':'Video saved')+' ✓ · recap.'+format);
+  assert(await page.evaluate(async()=>{
+    const written=new Uint8Array(await (await window.outputHandle.getFile()).arrayBuffer());
+    const source=new Uint8Array(await (await fetch(document.querySelector('#save').href)).arrayBuffer());
+    return written.length>10000&&written.length===source.length&&written.every((v,i)=>v===source[i]);
+  }));
+  assert(await page.isEnabled('#cancel'));
+  await page.screenshot({path:join(dir,'phone-saved-'+format+'.png')});
+}
 
 async function check(browser,locale,format){
-  const page=await browser.newPage({...devices['Pixel 7'],locale,acceptDownloads:true});
+  const page=await browser.newPage({...devices['Pixel 7'],locale,deviceScaleFactor:1,acceptDownloads:true});
+  if(!process.env.PREVIEW_URL)await page.route(url,route=>route.fulfill({path:'my2026moments.html',contentType:'text/html'}));
   const errors=[];
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(format=>{
+    // Replace the native chooser, but write the exported blob to an actual file
+    // in this temporary browser context's origin-private file system.
+    window.saveMode='cancel';
+    window.showSaveFilePicker=async options=>{
+      window.pickerOptions=options;
+      window.pickerActive=navigator.userActivation.isActive;
+      if(window.saveMode==='cancel')throw new DOMException('Cancelled','AbortError');
+      const root=await navigator.storage.getDirectory();
+      const file=window.outputHandle=await root.getFileHandle('recap.'+format,{create:true});
+      return {name:file.name,async createWritable(){
+        const stream=await file.createWritable();
+        return {write:b=>stream.write(b),abort:()=>stream.abort(),async close(){
+          if(window.saveMode==='fail')throw new DOMException('Full','QuotaExceededError');
+          await new Promise(resolve=>window.finishWrite=resolve);
+          await stream.close();
+        }};
+      }};
+    };
     // Simulate file sharing support and a device with only a VP8 video encoder.
     if(format==='webm'){
       const supports=VideoEncoder.isConfigSupported.bind(VideoEncoder);
@@ -57,26 +110,28 @@ async function check(browser,locale,format){
   ]);
   await page.waitForSelector('#level:visible');
   assert.equal(await page.innerText('#count'),'2 / 12');
-  assert.match(await page.innerText('#clipDuration'),/^On screen for /);
+  assert.match(await page.innerText('#clipDuration'),uk?/^У кадрі /:/^On screen for /);
   await page.tap('#play');
   await page.waitForFunction(()=>{
     const data=new Float32Array(512);
     window.meter?.getFloatTimeDomainData(data);
     return data.some(x=>Math.abs(x)>.002);
   });
-  assert.equal(await page.getAttribute('#play','aria-label'),'Pause');
+  assert.equal(await page.getAttribute('#play','aria-label'),uk?'Призупинити':'Pause');
   await page.tap('#play');
   await page.tap('#export');
   await page.waitForSelector('#progress[hidden]',{state:'attached',timeout:180000});
-  assert.equal(await page.innerText('#status'),'Your video is ready',await page.innerText('#busy'));
+  assert.equal(await page.innerText('#status'),uk?'Відео готове':'Your video is ready',await page.innerText('#busy'));
   assert.equal(await page.isVisible('#photosSave'),format==='mp4');
+  await checkPhoneSave(page,format,uk);
   if(format==='mp4'){
-    assert.equal(await page.innerText('#photosSave'),'Share video');
+    assert.equal(await page.innerText('#photosSave'),uk?'Поділитися відео':'Share video');
     await page.tap('#photosSave');
-  }else assert.match(await page.innerText('#saveHint'),/downloads/);
+  }
   const [dl]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
-  assert.match(await page.innerText('#saveHint'),/Download requested/);
-  assert.equal(await page.innerText('#save'),'Try again');
+  assert.match(await page.innerText('#saveHint'),uk?/Запит надіслано/:/Download requested/);
+  assert(!await page.isVisible('#saveHint.saved'));
+  assert.equal(await page.innerText('#save'),uk?'Спробувати ще раз':'Try again');
   assert.equal(dl.suggestedFilename(),'my2026moments-1080x1920.'+format);
   const file=join(dir,'android.'+format);
   await dl.saveAs(file);
@@ -96,8 +151,8 @@ async function run(){
     '-f','lavfi','-i','sine=frequency=900:duration=2','-c:v','libx264','-c:a','aac',join(dir,'android-input.mp4')]);
   const browser=await chromium.launch({channel:'chrome'});
   try{
-    await check(browser,'uk-UA',null);
-    await check(browser,'en-US','mp4');
+    await check(browser,'en-US',null);
+    await check(browser,'uk-UA','mp4');
     await check(browser,'pl-PL','webm');
   }finally{await browser.close()}
 }

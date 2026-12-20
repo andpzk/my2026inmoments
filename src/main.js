@@ -456,8 +456,8 @@ function busy(title){
   $('details').textContent='';
   $('save').hidden=true;
   $('save').textContent=t('Зберегти відео','Save video');
-  $('saveHint').classList.remove('feedback');
-  $('photosSave').hidden=$('saveHint').hidden=true;
+  $('saveHint').classList.remove('feedback','saved');
+  $('phoneSave').hidden=$('photosSave').hidden=$('saveHint').hidden=true;
   $('cancel').textContent=t('Скасувати','Cancel');
   $('progress').hidden=false;
   $('progress').removeAttribute('value');
@@ -469,6 +469,7 @@ function finish(){
   $('busy').close();
 }
 function cancel(){
+  if($('phoneSave').disabled)return;
   if(abort){
     abort.abort();
     $('status').textContent=t('Скасовуємо…','Cancelling…');
@@ -477,6 +478,7 @@ function cancel(){
 $('cancel').onclick=cancel;
 $('busy').oncancel=e=>{e.preventDefault();cancel()};
 $('busy').onclose=()=>{
+  $('phoneSave').onclick=null;
   $('photosSave').onclick=null;
   $('save').onclick=null;
   $('save').removeAttribute('href');
@@ -488,11 +490,50 @@ $('busy').onclose=()=>{
   }
   if(url){URL.revokeObjectURL(url);url=null}
 };
-function saveFeedback(message){
+function saveFeedback(message,saved=false){
   const hint=$('saveHint');
   hint.hidden=false;
   hint.classList.add('feedback');
+  hint.classList.toggle('saved',saved);
   hint.textContent=message;
+}
+function offerPhoneSave(blob,ext){
+  if(!android||typeof window.showSaveFilePicker!=='function')return;
+  const button=$('phoneSave'),save=$('save'),share=$('photosSave');
+  button.hidden=false;
+  save.textContent=t('Завантажити файл','Download file');
+  $('saveHint').textContent=t('Вибери папку «Відео» або інше місце на телефоні.',
+    'Choose the Videos folder or another location on your phone.');
+  button.onclick=async()=>{
+    // The picker must open directly from the tap, before any asynchronous work.
+    button.disabled=share.disabled=$('cancel').disabled=true;
+    save.hidden=true;
+    let handle,writer;
+    try{
+      handle=await window.showSaveFilePicker({
+        suggestedName:save.download,
+        startIn:'videos',
+        types:[{description:t('Відео','Video')+' '+ext.toUpperCase(),accept:{['video/'+ext]:['.'+ext]}}]
+      });
+      saveFeedback(t('Зберігаємо відео…','Saving video…'));
+      writer=await handle.createWritable();
+      await writer.write(blob);
+      await writer.close();
+      saveFeedback(t('Відео збережено ✓','Video saved ✓')+' · '+handle.name,true);
+    }catch(error){
+      if(writer)await writer.abort().catch(()=>{});
+      if(!handle&&error.name==='AbortError'){
+        saveFeedback(t('Збереження скасовано. Можна вибрати папку ще раз.',
+          'Save cancelled. You can choose a folder again.'));
+      }else{
+        saveFeedback(t('Не вдалося зберегти відео. Вибери іншу папку або натисни «Завантажити файл».',
+          'Could not save the video. Choose another folder or tap “Download file”.'));
+      }
+    }finally{
+      button.disabled=share.disabled=$('cancel').disabled=false;
+      save.hidden=false;
+    }
+  };
 }
 function downloadRequested(){
   // The download attribute cannot report whether the browser actually saved a file.
@@ -547,6 +588,7 @@ function offerSharing(blob,ext){
   // iOS requires a fresh tap after encoding. Share only the video file.
   button.onclick=async function shareVideo(){
     button.disabled=true;
+    hint.classList.remove('saved');
     hint.textContent=instruction;
     try{
       await navigator.share({files});
@@ -642,6 +684,7 @@ $('export').onclick=async()=>{
     $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
     $('save').hidden=false;
     offerSharing(blob,ext);
+    offerPhoneSave(blob,ext);
     $('status').textContent=t('Відео готове','Your video is ready');
     $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+t(' МБ',' MB');
   }catch(e){

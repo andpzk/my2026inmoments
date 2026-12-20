@@ -31,6 +31,7 @@ async function run(){
     assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'9:16');
     await tap('#export');
     await page.waitForSelector('#save:visible',{timeout:120000});
+    assert(!await page.isVisible('#phoneSave'));
     assert(await page.isVisible('#photosSave'));
     assert.equal(await page.evaluate(()=>attempts.length),0);
     await page.screenshot({path:'tests/results/iphone-save.png'});
