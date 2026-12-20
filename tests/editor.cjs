@@ -124,16 +124,28 @@ async function run(){
         }
         return [x0/w,x1/w,y0/h,y1/h];
       }
-      const results=[measure('my 2026',''),measure('','in moments'),measure('Мої улюблені моменти цієї зими','Ш'.repeat(52))];
+      const results=[measure('my 2026',''),measure('','in moments'),
+        measure('Мої улюблені моменти цієї зими','Ш'.repeat(52)),
+        measure('Ш'.repeat(52),''),measure('','Щ'.repeat(52))];
       set('my 2026','in moments');
       return results;
     });
     console.log(format,'caption bounds',bounds);
     for(const [l,r,top,bottom] of bounds)assert(l>=.002&&r<=.998&&r>l&&top>.36&&bottom<.64);
-    assert(bounds[0][0]<.012&&bounds[1][1]>.977&&bounds[1][1]<.986);
-    assert(Math.abs((1-bounds[1][1])-bounds[0][0]-.01232)<.004);
-    assert(bounds[0][1]<.2&&bounds[1][0]>.73);
-    if(format==='9:16')await page.locator('#preview').screenshot({path:join(dir,'captions-reels.png')});
+    if(format==='9:16'){
+      assert(Math.abs(bounds[0][0]-.12)<.004&&Math.abs(bounds[1][1]-.88)<.004);
+      assert(bounds[0][1]<.31&&bounds[1][0]>.62);
+      // Test center-cropped playback in the Reels viewport and on tall phones.
+      for(const [width,height] of [[589,1166],[589,1280],[9,20]]){
+        const crop=(1-width/height*16/9)/2;
+        for(const [l,r] of bounds)assert(l>=crop+.015&&r<=1-crop-.015);
+      }
+      await page.locator('#preview').screenshot({path:join(dir,'captions-reels.png')});
+    }else{
+      assert(bounds[0][0]<.012&&bounds[1][1]>.977&&bounds[1][1]<.986);
+      assert(Math.abs((1-bounds[1][1])-bounds[0][0]-.01232)<.004);
+      assert(bounds[0][1]<.2&&bounds[1][0]>.73);
+    }
   }
   if(process.env.CAPTIONS_ONLY){
     await click('#aspect button:first-child');

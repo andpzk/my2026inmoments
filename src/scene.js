@@ -65,8 +65,9 @@ function cover(ctx, image, w, h, zoom, focusX, focusY) {
   ctx.drawImage(image,(w-width)*focusX,(h-height)*focusY,width,height);
 }
 
-// Leave an extra half-letter on the right for edge cropping in Reels.
-const captionInset=.006,captionGap=.07;
+// Filling a 20:9 screen with a 16:9 video crops 10% off each side.
+// Keep another 2% clear on both sides of portrait captions.
+const reelsInset=.12,captionGap=.07;
 function captionLines(ctx,text,available){
   if(ctx.measureText(text).width<=available*1.15)return [text];
   // Balance two lines, preferring a space near the middle of the text.
@@ -110,7 +111,9 @@ export function draw(ctx, images, shot, labels) {
   layer(shot.index,shot.pose,0);
   const fontSize=Math.min(w,h)*.044;
   const both=labels[0]&&labels[1];
-  const left=w*captionInset,right=w-left-fontSize*.28;
+  const portrait=h>w;
+  const left=w*(portrait?reelsInset:.006);
+  const right=w-left-(portrait?0:fontSize*.28);
   const available=both?(right-left-w*captionGap)/2:right-left;
   ctx.save();
   ctx.fillStyle='white';
