@@ -232,6 +232,15 @@ async function run(){
     await testExport(1080,1920,true,385);
     await click('#clear');await click('#confirm .primary');await page.waitForSelector('#empty');
     await verify(0);await load(files.slice(0,3));await verify(3);
+    // A failed decode must free its reserved slot, without disturbing the
+    // frames already in the project or letting the next batch exceed 12.
+    const broken={name:'broken.png',mimeType:'image/png',buffer:Buffer.from('invalid')};
+    await load([files[3],broken,...files.slice(4)]);
+    await verify(12);
+    assert.deepEqual(await page.locator('.tile').evaluateAll(nodes=>nodes.map(n=>n.title.split(' · ')[0])),
+      files.slice(0,12).map(f=>f.name));
+    assert.match(await page.innerText('#notice'),/Пропущено файлів — 1/);
+    assert.match(await page.innerText('#notice'),/пропущених файлів — 2/);
     assert.deepEqual(errors,[]);
     console.log('Limit OK');
     return;

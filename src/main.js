@@ -364,23 +364,26 @@ function remove(i){
   release(items.splice(i,1)[0]);
   rebuild(Math.min(i,items.length-1));
 }
-function thumbnail({bitmap,name,video,duration},index){
+function makeThumbnail(bitmap){
+  const canvas=document.createElement('canvas');
+  canvas.width=canvas.height=200;
+  const side=Math.min(bitmap.width,bitmap.height);
+  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,200,200);
+  return canvas;
+}
+function thumbnail({thumb,name,video,duration},index){
   const tile=document.createElement('button');
   tile.className='tile';
   tile.title=name+t(' · Стрілки для переміщення, Delete для видалення',' · Use the arrow keys to move and Delete to remove');
   tile.setAttribute('aria-label',(video?t('Відео ','Video '):t('Фото ','Photo '))+(index+1)+' '+name);
   tile.draggable=true;
-  const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=200;
-  const side=Math.min(bitmap.width,bitmap.height);
-  canvas.getContext('2d').drawImage(bitmap,(bitmap.width-side)/2,(bitmap.height-side)/2,side,side,0,0,200,200);
   const number=document.createElement('small');
   number.textContent=index+1;
   if(video){tile.classList.add('video');number.replaceChildren(createElement(Play),time(duration))}
   const del=document.createElement('span');
   del.append(createElement(X));
   del.title=t('Видалити кадр','Remove frame');
-  tile.append(canvas,number,del);
+  tile.append(thumb,number,del);
   tile.onclick=e=>del.contains(e.target)?remove(index):jump(index);
   tile.onkeydown=e=>{
     if(['Delete','Backspace'].includes(e.key)){e.preventDefault();remove(index)}
@@ -625,39 +628,54 @@ async function load(files){
   const room=MAX_ITEMS-items.length;
   if(room<=0)return notify(t('Уже є 12 кадрів. Видаліть один, щоб додати інший.','You already have 12 frames. Remove one to add another.'));
   const signal=busy(t('Готуємо кадри…','Preparing frames…'));
-  const incoming=[],messages=[];
-  let failed=0;
-  try{
-    for(const file of images){
-      if(incoming.length===room)break;
-      signal.throwIfAborted();
-      const n=incoming.length+failed;
-      const limit=Math.min(images.length,room+failed);
-      $('details').textContent=t(`Оброблено ${n} з ${limit}`,`Processed ${n} of ${limit}`);
-      // Keep the bar moving while the first (possibly only) file is decoded.
-      if(n)$('progress').value=n/limit;
-      try{
-        if(isVideo(file)){
-          const item=await clip(file,signal);
-          incoming.push(item);
-          if(item.unreadable)messages.push(t('Звук відео не підтримується браузером.','Your browser does not support the audio in this video.'));
-          continue;
-        }
-        const bitmap=await photo(file,1152);
-        incoming.push({file,bitmap,name:file.name});
-      }catch{failed++}
+  const staged=[],messages=[];
+  let next=0,completed=0,failed=0;
+  // Reserve a slot when a file starts. Only failed imports free another slot.
+  const limit=()=>Math.min(images.length,room+failed);
+  const hasNext=()=>!signal.aborted&&next<limit();
+  function progress(){
+    $('details').textContent=t(`Оброблено ${completed} з ${limit()}`,`Processed ${completed} of ${limit()}`);
+    if(completed)$('progress').value=completed/limit();
+  }
+  async function prepare(index){
+    const file=images[index];
+    let item;
+    try{
+      item=isVideo(file)?await clip(file,signal):{file,name:file.name,bitmap:await photo(file,1152)};
+      if(signal.aborted){release(item);return}
+      item.thumb=makeThumbnail(item.bitmap);
+      staged[index]=item;
+      if(item.unreadable)messages.push(t('Звук відео не підтримується браузером.','Your browser does not support the audio in this video.'));
+    }catch{
+      if(item)release(item);
+      failed++;
     }
+    completed++;
+    if(!signal.aborted)progress();
+  }
+  // Avoid overlapping video decoders or unusually large photos on phones.
+  const canPair=file=>!isVideo(file)&&file.size<=8*1024*1024;
+  async function preparePhotos(){
+    while(hasNext()&&canPair(images[next]))await prepare(next++);
+  }
+  try{
+    progress();
+    while(hasNext()){
+      if(canPair(images[next]))await Promise.all([preparePhotos(),preparePhotos()]);
+      else await prepare(next++);
+    }
+    signal.throwIfAborted();
+    const incoming=staged.filter(Boolean);
     if(failed)messages.push(t(`Пропущено файлів — ${failed}. Спробуйте JPEG або MP4 з H.264.`,`Skipped ${failed} unsupported ${failed===1?'file':'files'}. Try JPEG or H.264 MP4.`));
     const skipped=images.length-failed-incoming.length;
     if(skipped)messages.push(t(`Ліміт — 12 кадрів. Кількість пропущених файлів — ${skipped}.`,`The limit is 12 frames. Skipped ${skipped} extra ${skipped===1?'file':'files'}.`));
-    signal.throwIfAborted();
     if(incoming.length){
       const start=items.length;
       items.push(...incoming);rebuild(start);
     }
     if(messages.length)notify(messages.join(' '));
   }catch(e){
-    incoming.forEach(release);
+    staged.forEach(release);
     if(!signal.aborted)notify(t('Не вдалося додати файли.','Could not add the files.'));
   }finally{finish()}
 }

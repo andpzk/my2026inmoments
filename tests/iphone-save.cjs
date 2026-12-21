@@ -21,28 +21,62 @@ async function checkPickerWait(page){
   assert(await page.isDisabled('#export'));
   await page.evaluate(()=>{
     const decode=window.createImageBitmap;
+    window.pendingPhotos=new Map();
+    window.decoded=[];
     window.restoreDecoder=()=>{window.createImageBitmap=decode};
     window.createImageBitmap=async(...args)=>{
-      if(args[0] instanceof File)await new Promise(resolve=>window.nextPhoto=resolve);
-      return decode(...args);
+      if(!(args[0] instanceof File))return decode(...args);
+      await new Promise(resolve=>pendingPhotos.set(args[0].name,resolve));
+      const bitmap=await decode(...args);
+      decoded.push(bitmap);
+      return bitmap;
     };
   });
+  const pending=async n=>{
+    await page.waitForFunction(size=>pendingPhotos.size===size,n,{timeout:5000});
+    return page.evaluate(()=>[...pendingPhotos.keys()]);
+  };
+  const resume=name=>page.evaluate(key=>{
+    pendingPhotos.get(key)();
+    pendingPhotos.delete(key);
+  },name);
+  const files=photos(3);
+  const [first,second,third]=files.map(f=>f.name);
+  // Cancel with one thumbnail ready and two decodes in flight.
+  await (await choose('#empty')).setFiles(photos(5));
+  assert.deepEqual(await pending(2),[first,second]);
+  await resume(first);
+  assert.deepEqual(await pending(2),[second,third]);
+  await page.tap('#cancel');
+  await resume(second);
+  await resume(third);
+  await page.waitForSelector('#busy',{state:'hidden',timeout:5000});
+  assert.equal(await page.innerText('#count'),'0 / 12');
+  assert(await page.evaluate(()=>decoded.length===3&&decoded.every(b=>b.width===0)));
   const picker=await choose('#add');
   await wait.waitFor({state:'visible'});
-  await picker.setFiles(photos(3));
+  await picker.setFiles(files);
+  // Finish the last two files first. Imported frames must keep selection order.
   for(let i=0;i<3;i++){
-    await page.waitForFunction(()=>!!window.nextPhoto);
+    await page.waitForFunction(n=>document.querySelector('#details').textContent==='Оброблено '+n+' з 3',i);
+    assert.deepEqual(await pending(i===2?1:2),[[first,second],[first,third],[first]][i]);
     assert(!await wait.isVisible());
     assert.equal(await page.innerText('#details'),'Оброблено '+i+' з 3');
     assert.equal(await page.locator('#progress').evaluate(p=>p.position),i?i/3:-1);
     if(i===1)await page.screenshot({path:'tests/results/iphone-import.png'});
-    await page.evaluate(()=>{window.nextPhoto();window.nextPhoto=null});
+    await resume([second,third,first][i]);
   }
   await page.waitForSelector('#busy',{state:'hidden'});
   await page.evaluate(()=>window.restoreDecoder());
   assert.equal(await page.innerText('#count'),'3 / 12');
+  const tiles=page.locator('.tile');
+  assert.deepEqual(await tiles.evaluateAll(el=>el.map(e=>e.title.split(' · ')[0])),[first,second,third]);
+  const thumb=await tiles.first().locator('canvas').elementHandle();
+  await tiles.first().press('ArrowRight');
+  assert(await thumb.evaluate(c=>c===document.querySelector('.tile:nth-child(2) canvas')));
+  await tiles.nth(1).press('ArrowLeft');
   assert(await page.isEnabled('#export'));
-  console.log('Picker wait, cancellation and per-file progress OK');
+  console.log('Parallel import, cancellation, ordering, thumbnail reuse and progress OK');
 }
 
 // Export real MP4s and stub the OS share sheet boundary only.
