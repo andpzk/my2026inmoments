@@ -459,6 +459,7 @@ $('confirm').onclose=()=>{
   items=[];rebuild();
 };
 function busy(title){
+  hidePickerWait();
   pause();
   abort=new AbortController();
   $('status').textContent=title;
@@ -623,7 +624,7 @@ async function load(files){
   if(!images.length)return notify(t('Виберіть фото або відео.','Choose a photo or video.'));
   const room=MAX_ITEMS-items.length;
   if(room<=0)return notify(t('Уже є 12 кадрів. Видаліть один, щоб додати інший.','You already have 12 frames. Remove one to add another.'));
-  const signal=busy(t('Додаємо файли…','Adding files…'));
+  const signal=busy(t('Готуємо кадри…','Preparing frames…'));
   const incoming=[],messages=[];
   let failed=0;
   try{
@@ -632,8 +633,9 @@ async function load(files){
       signal.throwIfAborted();
       const n=incoming.length+failed;
       const limit=Math.min(images.length,room+failed);
-      $('details').textContent=t(`Файл ${n+1} з ${limit}`,`File ${n+1} of ${limit}`);
-      $('progress').value=n/limit;
+      $('details').textContent=t(`Оброблено ${n} з ${limit}`,`Processed ${n} of ${limit}`);
+      // Keep the bar moving while the first (possibly only) file is decoded.
+      if(n)$('progress').value=n/limit;
       try{
         if(isVideo(file)){
           const item=await clip(file,signal);
@@ -662,8 +664,28 @@ async function load(files){
 // Android's photo picker needs only media MIME types. An unknown file extension
 // can make Chrome fall back to a chooser that asks for camera permission.
 if(android)$('images').accept='image/*,video/*';
-$('images').onchange=$('fileBrowser').onchange=e=>{load([...e.target.files]);e.target.value=''};
-$('empty').onclick=$('add').onclick=()=>$('images').click();
+// iOS can fetch originals before it exposes the selection to the page.
+// Keep the notice non-modal: older pickers may close without sending cancel.
+let pickerTimer;
+function hidePickerWait(){
+  clearTimeout(pickerTimer);
+  $('pickerWait').hidden=true;
+}
+$('hideWait').onclick=hidePickerWait;
+$('images').addEventListener('cancel',hidePickerWait);
+$('images').onchange=$('fileBrowser').onchange=e=>{
+  hidePickerWait();
+  load([...e.target.files]);
+  e.target.value='';
+};
+$('empty').onclick=$('add').onclick=()=>{
+  if(appleMobile){
+    pause();
+    hidePickerWait();
+    pickerTimer=setTimeout(()=>{$('pickerWait').hidden=false},450);
+  }
+  $('images').click();
+};
 // A separate document picker lets users choose existing files on devices
 // where Chrome still offers the camera instead of the media gallery.
 $('browseFiles').onclick=async()=>{

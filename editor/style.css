@@ -128,6 +128,17 @@ body:has(#welcome[open],#browserTip[open]){overflow:hidden}
   @keyframes welcome-in{from{opacity:0;transform:translateY(9px) scale(.98)}}
 }
 progress{width:100%;accent-color:var(--blue);margin:0 0 18px}
+#pickerWait{position:fixed;z-index:15;top:var(--header-offset);left:50%;transform:translateX(-50%);width:min(390px,92vw);padding:18px;box-shadow:0 8px 36px #15171e33}
+#pickerTitle{display:block;padding-right:28px;font-size:15px}
+#pickerWait p{margin:8px 0 14px;color:var(--muted);font-size:13px;line-height:1.5}
+#pickerWait progress{display:block;margin:0}
+#hideWait{position:absolute;top:7px;right:5px;width:40px;height:40px;color:var(--muted)}
+progress:not([value]){appearance:none;border:0;height:7px;border-radius:6px;background:linear-gradient(var(--blue),var(--blue)) center/35% 100% no-repeat #e0e6ff}
+progress:not([value])::-webkit-progress-bar{background:transparent}
+@media(prefers-reduced-motion:no-preference){
+  progress:not([value]){animation:waiting 1.1s ease-in-out infinite alternate}
+  @keyframes waiting{from{background-position:left}to{background-position:right}}
+}
 #notice,#drop{position:fixed;z-index:20}
 #notice{bottom:24px;left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;background:#191f32;color:white;padding:15px 22px}
 #drop{inset:12px;display:grid;place-items:center;background:#eef3ffef;border:2px dashed var(--blue);pointer-events:none;font-size:20px}

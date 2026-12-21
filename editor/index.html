@@ -86,6 +86,14 @@
 </main>
 <div id="drop" hidden data-en="Drop photos or videos here">Відпустіть фото або відео тут</div>
 <div id="notice" hidden role="status"></div>
+<div id="pickerWait" class="card" hidden>
+  <div role="status">
+    <strong id="pickerTitle" data-en="Waiting for your photos or videos…">Очікуємо на фото або відео…</strong>
+    <p data-en="If the originals are in iCloud, your device needs time to download them. Keep this page open.">Якщо оригінали в iCloud, пристрою потрібен час, щоб їх завантажити. Залиш сторінку відкритою.</p>
+  </div>
+  <progress aria-labelledby="pickerTitle"></progress>
+  <button id="hideWait" aria-label="Сховати повідомлення" data-en-label="Dismiss message"><i data-icon="X"></i></button>
+</div>
 <dialog id="browserTip" aria-labelledby="browserTitle" aria-describedby="browserMessage">
   <h2 id="browserTitle" data-en="Open in Chrome before editing">Відкрий у Chrome до монтажу</h2>
   <p id="browserMessage" data-en="Instagram may block video downloads. Open the editor in Chrome before selecting photos. Your edits won’t transfer between browsers.">Instagram може заблокувати завантаження відео. Відкрий редактор у Chrome до вибору фото. Монтаж між браузерами не переноситься.</p>
@@ -113,7 +121,7 @@
 </dialog>
 <dialog id="busy" aria-labelledby="status">
   <h2 id="status"></h2><p id="details"></p>
-  <progress id="progress" max="1"></progress>
+  <progress id="progress" max="1" aria-labelledby="status" aria-describedby="details"></progress>
   <p id="saveHint" role="status" hidden></p>
   <video id="savedPreview" controls playsinline preload="metadata" hidden aria-label="Готове відео" data-en-label="Exported video"></video>
   <button class="primary" id="phoneSave" hidden data-en="Save to phone">Зберегти на телефон</button>

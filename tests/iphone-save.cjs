@@ -3,13 +3,54 @@ const {pathToFileURL}=require('node:url');
 const {resolve}=require('node:path');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
+const {photos}=require('./photos.cjs');
+
+async function checkPickerWait(page){
+  // Hold the native picker open, then release individual image decodes manually.
+  const choose=async selector=>{
+    const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.tap(selector)]);
+    return picker;
+  };
+  const wait=page.locator('#pickerWait');
+  const cancelled=await choose('#empty');
+  await wait.waitFor({state:'visible'});
+  assert(await page.locator('#pickerWait progress:indeterminate').isVisible());
+  await page.screenshot({path:'tests/results/iphone-wait.png'});
+  await cancelled.setFiles([]);
+  await wait.waitFor({state:'hidden',timeout:3000});
+  assert(await page.isDisabled('#export'));
+  await page.evaluate(()=>{
+    const decode=window.createImageBitmap;
+    window.restoreDecoder=()=>{window.createImageBitmap=decode};
+    window.createImageBitmap=async(...args)=>{
+      if(args[0] instanceof File)await new Promise(resolve=>window.nextPhoto=resolve);
+      return decode(...args);
+    };
+  });
+  const picker=await choose('#add');
+  await wait.waitFor({state:'visible'});
+  await picker.setFiles(photos(3));
+  for(let i=0;i<3;i++){
+    await page.waitForFunction(()=>!!window.nextPhoto);
+    assert(!await wait.isVisible());
+    assert.equal(await page.innerText('#details'),'Оброблено '+i+' з 3');
+    assert.equal(await page.locator('#progress').evaluate(p=>p.position),i?i/3:-1);
+    if(i===1)await page.screenshot({path:'tests/results/iphone-import.png'});
+    await page.evaluate(()=>{window.nextPhoto();window.nextPhoto=null});
+  }
+  await page.waitForSelector('#busy',{state:'hidden'});
+  await page.evaluate(()=>window.restoreDecoder());
+  assert.equal(await page.innerText('#count'),'3 / 12');
+  assert(await page.isEnabled('#export'));
+  console.log('Picker wait, cancellation and per-file progress OK');
+}
 
 // Export real MP4s and stub the OS share sheet boundary only.
 async function run(){
   const browser=await chromium.launch({channel:'chrome'});
   try{
     fs.mkdirSync('tests/results',{recursive:true});
-    const page=await browser.newPage({locale:'uk-UA',...devices['iPhone 13'],acceptDownloads:true});
+    const page=await browser.newPage({locale:'uk-UA',...devices['iPhone 13'],deviceScaleFactor:1,acceptDownloads:true});
     const errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.addInitScript(()=>{
@@ -30,7 +71,7 @@ async function run(){
     await tap('#welcomeClose');
     assert(!await page.isVisible('#browseFiles'));
     assert.match(await page.getAttribute('#images','accept'),/\.heic/);
-    await require('./photos.cjs').uploadPhotos(page);
+    await checkPickerWait(page);
     assert.equal(await page.innerText('#aspect [aria-pressed=true]'),'9:16');
     await tap('#export');
     await page.waitForSelector('#save:visible',{timeout:120000});
