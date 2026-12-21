@@ -60,8 +60,10 @@ async function run(){
      await page.fill('#end','2.5');await page.locator('#end').press('Tab');
      console.log('frames',await count());
      assert.equal(await count(),385);
-     await slide('#seek',31);assert(await page.isVisible('#clip'));
-     await slide('#seek',32);assert(!await page.isVisible('#clip'));
+     await slide('#seek',20);assert(!await page.isVisible('#clip'));
+     await slide('#seek',21);assert(await page.isVisible('#clip'));
+     await slide('#seek',54);assert(await page.isVisible('#clip'));
+     await slide('#seek',55);assert(!await page.isVisible('#clip'));
      await page.evaluate(()=>{
        window.previewTracks=[];
        const start=AudioBufferSourceNode.prototype.start;
@@ -93,11 +95,11 @@ async function run(){
        }
        return {rms:Math.sqrt(sq/9600),tone:2*Math.hypot(a,b)/9600};
      }
-     const during=spectrum(.8),tail=spectrum(2.24),after=spectrum(6);
+     const during=spectrum(1.2),tail=spectrum(3.24),after=spectrum(7);
      console.log({during,tail,after});
      for(const sample of [during,tail,after])assert(sample.tone<.01&&sample.rms>.02);
-     // Same pose on frames 52 and 53. Only the nested clip moves after looping.
-     const frames=ff('-ss','2.15','-i',file,'-frames:v','2','-vf','scale=360:480','-f','rawvideo','-pix_fmt','gray','-');
+     // Same pose on frames 72 and 73. Only the nested clip moves after looping.
+     const frames=ff('-ss','3','-i',file,'-frames:v','2','-vf','scale=360:480','-f','rawvideo','-pix_fmt','gray','-');
      let changed=0;
      for(let i=0;i<360*480;i++)if(Math.abs(frames[i+360*480]-frames[i])>10)changed++;
      console.log('moving pixels',changed);assert(changed>50&&changed<13000);
@@ -123,10 +125,14 @@ async function run(){
    await page.waitForFunction(()=>document.querySelector('#seek').value>=106);
    await click('#play');
    await slide('#seek',216);await page.waitForTimeout(300);
-   await slide('#seek',135);await page.waitForTimeout(300);
+   await slide('#seek',165);await page.waitForTimeout(300);
    assert.equal(await page.locator('.tile.active').getAttribute('aria-label'),'Відео 6 test5.mp4');
    assert.equal(await page.isVisible('#notice'),false);
    const allVideos=await exportFile('videos-12-1080p');
+   const intro=ff('-i',allVideos,'-frames:v','21','-vf','scale=90:160','-f','rawvideo','-pix_fmt','gray','-');
+   let motion=0;
+   for(let i=0;i<14400;i++)motion+=Math.abs(intro[i]-intro[i+20*14400]);
+   assert(motion/14400>1,'First clip froze during the opening hold');
    const audio=ff('-i',allVideos,'-vn','-ar','48000','-ac','1','-f','f32le','-');
    let re=0,im=0;
    for(let i=24000;i<33600;i++){

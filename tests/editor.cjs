@@ -102,7 +102,9 @@ async function run(){
   assert.equal(await page.inputValue('#seek'),'0');
   const capture=()=>page.locator('#preview').evaluate(c=>c.toDataURL('image/jpeg',.4));
   const still=await capture();
-  await slide('#seek',1);
+  await slide('#seek',20);
+  assert.equal(still,await capture());
+  await slide('#seek',21);
   assert.notEqual(still,await capture());
   await slide('#seek',0);
   for(const format of ['1:1','9:16']){
@@ -280,13 +282,12 @@ async function run(){
    console.log(w,h,video.codec_name,audio?.codec_name,video.nb_read_frames,probe.format.duration);
    assert.deepEqual([video.width,video.height,+video.nb_read_frames,!!audio],[w,h,frames,sound]);
    assert(Math.abs(+probe.format.duration-frames/24)<.08);
-   if(sound&&h===1920){
-     const raw=execFileSync('ffmpeg',['-v','error','-i',output,'-frames:v','2','-vf','scale=90:160','-pix_fmt','gray','-f','rawvideo','-']);
-     assert.equal(raw.length,28800);
+   const raw=execFileSync('ffmpeg',['-v','error','-i',output,'-frames:v','22','-vf','scale=90:160','-pix_fmt','gray','-f','rawvideo','-']);
+   assert.equal(raw.length,22*14400);
+   for(let f=1;f<=21;f++){
      let delta=0;
-     for(let k=0;k<14400;k++)delta+=Math.abs(raw[k]-raw[k+14400]);
-     console.log('First frame change',delta/14400);
-     assert(delta/14400>5);
+     for(let k=0;k<14400;k++)delta+=Math.abs(raw[k]-raw[k+14400*f]);
+     assert(f<21?delta/14400<1:delta/14400>5,'Unexpected opening at frame '+f);
    }
    if(sound){
      const pcm=execFileSync('ffmpeg',['-v','error','-i',output,'-vn','-ac','1','-f','s16le','-'],{maxBuffer:4e6});

@@ -15,23 +15,29 @@ for(const short of [720,1080])for(const aspect of ['9:16','1:1']){
 }
 
 assert.equal(trackFrames,385);
-const beatFrames=timeline(Array(35).fill({})).starts;
-assert.deepEqual(beatFrames.slice(0,4),[0,1,10,21]);
+const beatFrames=timeline(Array(33).fill({})).starts;
+assert.deepEqual(beatFrames.slice(0,4),[0,21,32,44]);
 assert.equal(beatFrames.at(-1),373);
 for(let count=1;count<=200;count++){
   const items=Array(count).fill({});
   const t=timeline(items);
-  if(count>1)assert.equal(t.at(1).index,1);
-  else assert(t.at(0).opening>t.at(1).opening);
+  if(count>1){
+    const cut=Math.round(.880*FPS);
+    for(let frame=0;frame<cut;frame++){
+      assert.deepEqual(t.at(frame),{index:0,first:0,pose:7,opening:0,closing:0});
+    }
+    assert.equal(t.at(cut).index,1);
+    if(count<=12)assert((t.starts[2]??t.frames)-cut>=FPS);
+  }else assert(t.at(0).opening>t.at(1).opening);
   assert.equal(t.frames,trackFrames);
 
   t.starts.forEach((frame,index)=>{
     assert.equal(t.at(frame).index,index);
     assert.equal(t.at(t.jump(index)).index,index);
     assert.equal(t.at((t.starts[index+1]??t.frames)-1).pose,7);
-    if(count<=35)assert(beatFrames.includes(frame));
+    if(count<=33)assert(beatFrames.includes(frame));
   });
-  if(count>35)assert(beatFrames.every(frame=>t.starts.includes(frame)));
+  if(count>33)assert(beatFrames.every(frame=>t.starts.includes(frame)));
 }
 assert.equal(timeline([]).frames,0);
 for(let n=1;n<=12;n++){

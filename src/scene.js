@@ -8,7 +8,8 @@ export function dimensions(aspect, short) {
 // Attack times measured on Plivka-track-trimmed.wav. Use frame coordinates throughout.
 export const trackSeconds=16.038;
 export const trackFrames=Math.round(trackSeconds*FPS);
-const beats=[0,.400,.880,1.345,1.825,2.295,2.770,3.245,3.720,4.190,4.665,5.130,5.615,
+// Reserve the downbeat and the .400 s beat for the full-screen first shot.
+const beats=[.880,1.345,1.825,2.295,2.770,3.245,3.720,4.190,4.665,5.130,5.615,
   6.080,6.560,7.030,7.505,7.975,8.450,8.915,9.395,9.865,10.340,10.810,11.290,11.760,
   12.235,12.705,13.180,13.650,14.125,14.595,15.075,15.545,trackSeconds];
 
@@ -34,9 +35,8 @@ function beatCuts(count){
 
 export function timeline(items) {
   const n=items.length,frames=n?trackFrames:0;
-  // Start the first transition on frame 1. Each previous layer keeps moving
-  // until the renderer drops it, regardless of the length of its source.
-  const starts=n>1?[0,1,...beatCuts(n-1).slice(0,-1)]:n?[0]:[];
+  // Space the remaining cuts over the beats following the opening hold.
+  const starts=n>1?[0,Math.round(beats[0]*FPS),...beatCuts(n-1).slice(0,-1)]:n?[0]:[];
   // On the final beat, shrink the remaining inset away for a clean last shot.
   const outro=n>1&&starts.at(-1)<lastBeat?lastBeat:frames;
   const ends=starts.map((_,i)=>starts[i+LAYERS]??(i<n-1&&outro<frames?frames-1:frames));
@@ -45,8 +45,8 @@ export function timeline(items) {
     const t=Math.max(0,Math.min(frames-1,frame));
     const index=Math.max(0,starts.findLastIndex(x=>x<=t));
     const last=(starts[index+1]??frames)-1;
-    const pose=t===last?7:Math.min(7,Math.floor((t-starts[index])/steps[index]+1e-9));
-    const opening=index===0&&last>0?Math.max(0,1-t/Math.min(last,FPS)):0;
+    const pose=(index===0&&n>1)||t===last?7:Math.min(7,Math.floor((t-starts[index])/steps[index]+1e-9));
+    const opening=n===1?Math.max(0,1-t/FPS):0;
     const closing=t>=outro?(t-outro+1)/(frames-outro):0;
     const first=closing===1?index:Math.max(0,index+1-LAYERS);
     return {index,first,pose,opening,closing};
