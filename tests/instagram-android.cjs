@@ -12,6 +12,7 @@ async function check(browser,share){
   page.on('pageerror',e=>errors.push(e.message));
   if(!process.env.PREVIEW_URL)await page.route(url+'*',route=>route.fulfill({path:'my2026moments.html',contentType:'text/html'}));
   await page.addInitScript(share=>{
+    if(!share)Element.prototype.requestFullscreen=async()=>{throw new TypeError('Fullscreen blocked')};
     // The reported browser advertises a picker but never allows choosing a folder.
     window.pickerCalls=0;
     Object.defineProperty(window,'showSaveFilePicker',{value:async()=>{
@@ -70,7 +71,8 @@ async function check(browser,share){
   assert(streams.some(s=>s.codec_type==='audio'));
   await page.evaluate(()=>window.blockDownload=true);
   await tap('#save');
-  assert.match(await page.innerText('#saveHint'),share?/Share video/:/Завантаження/);
+  assert.match(await page.innerText('#status'),share?/Check Downloads/:/Завантаження/);
+  assert.match(await page.innerText('#saveHint'),share?/Share video/:/Запит надіслано/);
   assert.doesNotMatch(await page.innerText('#busy'),/Instagram|Chrome/i);
   assert.equal(await page.innerText('#save'),label);
   assert(!await page.isVisible('#saveHint.saved'));
@@ -78,6 +80,23 @@ async function check(browser,share){
   await page.waitForFunction(()=>document.querySelector('#savedPreview').videoWidth===1080);
   assert(await page.locator('#busy').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   await page.screenshot({path:'tests/results/instagram-blocked-'+share+'.png'});
+  await tap('#saveHelp summary');
+  await tap('#cleanPlay');
+  await page.waitForFunction(()=>document.querySelector('#savedPreview').currentTime>.2);
+  assert(await page.evaluate(()=>{
+    const v=document.querySelector('#savedPreview'),rect=v.getBoundingClientRect();
+    return !v.paused&&!v.muted&&!v.controls&&rect.width>=innerWidth-1&&rect.height>=innerHeight-1;
+  }));
+  assert(!await page.isVisible('#save'));
+  await page.screenshot({path:'tests/results/instagram-screen-'+share+'.png'});
+  if(share)await tap('#screenStage');
+  else await page.evaluate(()=>{
+    const video=document.querySelector('#savedPreview');
+    video.currentTime=video.duration-.2;
+  });
+  await page.waitForSelector('#save:visible',{timeout:5000});
+  assert(await page.evaluate(()=>document.querySelector('#savedPreview').controls));
+  await tap('#saveHelp summary');
   if(share){
     await page.evaluate(()=>window.cancelShare=true);
     await tap('#photosSave');
@@ -92,8 +111,34 @@ async function check(browser,share){
     assert.match(await page.innerText('#saveHint'),/Download video/);
   }
   assert.equal(await page.evaluate(()=>window.pickerCalls),0);
+  // Closing the dialog releases its player and URL. A retry must reuse the
+  // finished file, and a subsequent edit must render a fresh file.
+  await page.evaluate(async()=>{
+    window.previousFile=await (await fetch(document.querySelector('#save').href)).blob();
+    window.encoders=0;
+    const configure=VideoEncoder.prototype.configure;
+    VideoEncoder.prototype.configure=function(...args){
+      window.encoders++;
+      return configure.apply(this,args);
+    };
+  });
   await tap('#cancel');
   await page.waitForFunction(()=>!document.querySelector('#savedPreview').hasAttribute('src'));
+  await tap('#export');
+  await page.waitForSelector('#save:visible',{timeout:5000});
+  assert.equal(await page.evaluate(()=>window.encoders),0);
+  assert(await page.evaluate(async()=>{
+    const a=new Uint8Array(await window.previousFile.arrayBuffer());
+    const b=new Uint8Array(await (await fetch(document.querySelector('#save').href)).arrayBuffer());
+    return a.length===b.length&&a.every((v,i)=>v===b[i]);
+  }));
+  await tap('#cancel');
+  if(share)await page.fill('#left','another caption');
+  else await tap('#musicOn');
+  await tap('#export');
+  await page.waitForFunction(()=>window.encoders>0);
+  await tap('#cancel');
+  await page.waitForSelector('#busy',{state:'hidden'});
   assert.deepEqual(attempts,[]);
   assert.deepEqual(errors,[]);
   console.log('Instagram Android, file sharing:',share,'direct entry, export, blocked download and preview OK');

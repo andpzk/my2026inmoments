@@ -98,6 +98,13 @@ dialog p{font-size:14px;line-height:1.6;color:var(--muted);margin:10px 0 20px}
 #saveHint{color:var(--ink);margin:0 0 14px}
 #saveHint.feedback{padding:12px;background:var(--pale);border-radius:10px;overflow-wrap:anywhere}
 #savedPreview{display:block;width:100%;height:26vh;background:#15171e;border-radius:10px;margin-bottom:12px}
+#saveHelp{margin-bottom:12px;font-size:13px}
+#saveHelp summary{cursor:pointer;color:var(--blue);font-weight:750;padding:8px 0}
+#saveHelp p{font-size:13px;margin:4px 0 10px}
+#cleanPlay{width:100%;min-height:42px}
+#busy.clean{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;background:#000;border-radius:0;overflow:hidden}
+#busy.clean>:not(#screenStage){display:none}
+#busy.clean #screenStage,#busy.clean #savedPreview{width:100%;height:100%;margin:0;background:#000;object-fit:contain;border-radius:0}
 #phoneSave,#photosSave,#busy.android #save{width:100%;height:46px;margin-bottom:12px;font-size:15px}
 #busy.android #cancel{margin:auto}
 :is(#phoneSave,#photosSave):not([hidden])~.line #save{background:none;color:var(--blue);box-shadow:none;padding:0 5px}

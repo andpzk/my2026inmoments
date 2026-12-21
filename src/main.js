@@ -21,6 +21,7 @@ const MAX_ITEMS=12;
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const android=/Android/i.test(navigator.userAgent);
+const instagramAndroid=android&&/Instagram/i.test(navigator.userAgent);
 if(android){
   // Keep the download link first, with sharing or folder selection as optional actions.
   $('busy').classList.add('android');
@@ -31,6 +32,8 @@ const ctx=$('preview').getContext('2d',{alpha:false});
 let items=[],frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
 let nativeTrack,previousSession,playId=0;
+// Keep only the latest Android export in this tab. Never persist personal media.
+let lastExport=null;
 const schedule=()=>timeline(items);
 const soundtrackOn=()=>$('musicOn').checked?music:null;
 const labels=()=>[$('left').value.trim(),$('right').value.trim()];
@@ -160,6 +163,7 @@ function paint(){
   fill($('seek'));
 }
 function settings(){
+  lastExport=null;
   clock=schedule();
   frame=Math.min(clock.frames,frame);
   $('total').textContent=time(clock.frames/FPS);
@@ -275,18 +279,20 @@ $('next').onclick=()=>jump(active+1);
 $('play').onclick=$('preview').onclick=toggle;
 $('seek').oninput=()=>{pause();frame=Number($('seek').value);paint()};
 $('volume').oninput=()=>{
+  lastExport=null;
   fill($('volume'));
   if(voice?.gain)voice.gain.gain.value=volume();
   voice?.setVolume?.();
 };
 
 $('musicOn').onchange=()=>{
+  lastExport=null;
   const running=playing;
   pause();
   $('volume').disabled=!$('musicOn').checked;
   if(running)toggle();
 };
-$('left').oninput=$('right').oninput=paint;
+$('left').oninput=$('right').oninput=()=>{lastExport=null;paint()};
 const formats=[...$('aspect').children];
 for(const btn of formats)btn.onclick=()=>{
   formats.forEach(b=>b.setAttribute('aria-pressed',String(btn===b)));
@@ -440,6 +446,7 @@ function finish(){
   $('busy').close();
 }
 function cancel(){
+  if($('busy').classList.contains('clean'))return stopCleanPlayback();
   if($('phoneSave').disabled)return;
   if(abort){
     abort.abort();
@@ -449,6 +456,9 @@ function cancel(){
 $('cancel').onclick=cancel;
 $('busy').oncancel=e=>{e.preventDefault();cancel()};
 $('busy').onclose=()=>{
+  stopCleanPlayback();
+  $('saveHelp').open=false;
+  $('saveHelp').hidden=true;
   $('phoneSave').onclick=null;
   $('photosSave').onclick=null;
   $('save').onclick=null;
@@ -461,6 +471,37 @@ $('busy').onclose=()=>{
   }
   if(url){URL.revokeObjectURL(url);url=null}
 };
+function stopCleanPlayback(){
+  if(!$('busy').classList.contains('clean'))return;
+  const video=$('savedPreview');
+  video.pause();
+  $('busy').classList.remove('clean');
+  video.controls=true;
+  if(document.fullscreenElement===$('screenStage'))document.exitFullscreen().catch(()=>{});
+  if($('busy').open)$('cleanPlay').focus();
+}
+$('screenStage').onclick=stopCleanPlayback;
+$('savedPreview').onended=stopCleanPlayback;
+$('screenStage').onfullscreenchange=()=>{
+  if(!document.fullscreenElement)stopCleanPlayback();
+};
+$('cleanPlay').onclick=async()=>{
+  const video=$('savedPreview'),stage=$('screenStage');
+  video.src=$('save').href;
+  video.hidden=video.controls=false;
+  video.muted=false;
+  $('busy').classList.add('clean');
+  try{
+    // The modal also fills the viewport when the in-app browser denies fullscreen.
+    stage.requestFullscreen?.().catch(()=>{});
+    await video.play();
+  }catch{
+    if(!$('busy').classList.contains('clean'))return;
+    stopCleanPlayback();
+    saveFeedback(t('Не вдалося запустити відео. Спробуй відтворити його в плеєрі.',
+      'Could not start playback. Try playing the video in the player.'));
+  }
+};
 function saveFeedback(message,saved=false){
   const hint=$('saveHint');
   hint.hidden=false;
@@ -470,7 +511,7 @@ function saveFeedback(message,saved=false){
 }
 function offerPhoneSave(blob,ext){
   // Instagram can expose the API but immediately abort the native chooser.
-  if(!android||/Instagram/i.test(navigator.userAgent)||typeof window.showSaveFilePicker!=='function')return;
+  if(!android||instagramAndroid||typeof window.showSaveFilePicker!=='function')return;
   const button=$('phoneSave'),save=$('save'),share=$('photosSave');
   button.hidden=false;
   button.onclick=async()=>{
@@ -508,6 +549,8 @@ function downloadRequested(){
   // The download attribute cannot report whether the browser actually saved a file.
   const save=$('save');
   if(android){
+    $('status').textContent=t('Перевір «Завантаження»','Check Downloads');
+    $('saveHelp').hidden=false;
     const preview=$('savedPreview');
     if(preview.hidden){
       preview.src=save.href;
@@ -518,8 +561,8 @@ function downloadRequested(){
       :!$('phoneSave').hidden
       ?t('натисни «Вибрати папку».','tap “Choose a folder”.')
       :t('спробуй ⋮ → «Завантажити» у плеєрі, якщо є така опція.','try ⋮ → Download in the player if available.');
-    saveFeedback(t('Запит надіслано. Перевір «Завантаження». Якщо файлу немає, ',
-      'Download requested. Check Downloads. If the file is missing, ')+alternative);
+    saveFeedback(t('Запит надіслано. Якщо файлу немає, ',
+      'Download requested. If the file is missing, ')+alternative);
     return;
   }
   save.textContent=t('Спробувати ще раз','Try again');
@@ -533,6 +576,7 @@ function offerSharing(blob,ext){
   const button=$('photosSave'),hint=$('saveHint');
   hint.hidden=false;
   if(android)$('save').textContent=t('Завантажити відео','Download video');
+  if(instagramAndroid)$('saveHelp').hidden=false;
   hint.textContent=appleMobile
     ?t('Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».','To add the video to Photos, open the downloaded file and choose Share → Save Video.')
     :t('Після завантаження шукай відео в папці «Завантаження».','After downloading, look for your video in Downloads.');
@@ -552,7 +596,10 @@ function offerSharing(blob,ext){
   button.onclick=async function shareVideo(){
     button.disabled=true;
     hint.classList.remove('saved');
-    hint.textContent=instruction;
+    if(android){
+      $('status').textContent=t('Відео готове','Your video is ready');
+      saveFeedback(t('Відкриваємо меню «Поділитися»…','Opening the share menu…'));
+    }else hint.textContent=instruction;
     try{
       await navigator.share({files});
       if(android&&button.onclick===shareVideo)saveFeedback(t('Перевір відео у вибраному застосунку.','Check the video in the app you selected.'));
@@ -692,13 +739,15 @@ $('export').onclick=async()=>{
   $('details').textContent=info;
   try{
     await document.fonts.ready;
-    const {blob,ext}=await encode({items,width,height,timeline:clock,labels:labels(),music:soundtrackOn(),volume:volume(),signal,
+    const result=lastExport||await encode({items,width,height,timeline:clock,labels:labels(),music:soundtrackOn(),volume:volume(),signal,
       progress:(p,format)=>{
         $('status').textContent=t('Експортуємо ','Exporting ')+format.toUpperCase()+' · '+Math.floor(p*100)+'%';
         $('progress').value=p;
       }
     });
     signal.throwIfAborted();
+    if(android)lastExport=result;
+    const {blob,ext}=result;
     url=URL.createObjectURL(blob);
     $('save').href=url;
     $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
