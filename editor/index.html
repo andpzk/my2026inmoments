@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-en="my 2026 in moments — your year in 12 frames">my 2026 in moments — твій рік у 12 кадрах</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <link rel="icon" href="assets/mark.svg">
-<script defer src="assets/app.js?v=4"></script>
+<script defer src="assets/app.js?v=5"></script>
 </head>
 <body>
 <header><div class="bar wrap">
@@ -92,6 +92,16 @@
   <progress aria-labelledby="pickerTitle"></progress>
   <button id="hideWait" aria-label="Сховати повідомлення" data-en-label="Dismiss message"><i data-icon="X"></i></button>
 </div>
+<dialog id="browserChoice" aria-labelledby="browserTitle" aria-describedby="browserMessage">
+  <img src="assets/mark.svg" width="44" height="44" alt="">
+  <h2 id="browserTitle" tabindex="-1" autofocus data-en="Open in your browser?">Відкрити у браузері?</h2>
+  <p id="browserMessage" data-en="Instagram may block video downloads. Open the editor in your phone’s browser before choosing photos. Edits won’t transfer between browsers.">Instagram може заблокувати завантаження відео. Раджу відкрити редактор у браузері телефона до вибору фото. Перенести монтаж між браузерами не вийде.</p>
+  <a class="primary" id="openBrowser" data-en="Open in browser">Відкрити у браузері</a>
+  <p id="browserHelp" role="status" data-en="If nothing happens, tap ⋮ in Instagram and choose “Open in external browser”.">Якщо кнопка не спрацює, натисни ⋮ в Instagram і вибери «Відкрити в зовнішньому браузері».</p>
+  <button class="soft" id="copyEditor" data-en="Copy editor link">Скопіювати посилання</button>
+  <input id="editorLink" type="text" hidden readonly aria-label="Посилання на редактор" data-en-label="Editor link">
+  <button id="stayHere" data-en="Continue in Instagram">Продовжити в Instagram</button>
+</dialog>
 <dialog id="welcome" aria-labelledby="welcomeTitle" aria-describedby="welcomeMessage" closedby="any">
   <button id="welcomeClose" aria-label="Закрити" data-en-label="Close"><i data-icon="X"></i></button>
   <div class="postcards" aria-hidden="true">
@@ -114,12 +124,7 @@
   <h2 id="status"></h2><p id="details"></p>
   <progress id="progress" max="1" aria-labelledby="status" aria-describedby="details"></progress>
   <p id="saveHint" role="status" hidden></p>
-  <div id="screenStage"><video id="savedPreview" controls playsinline preload="metadata" hidden aria-label="Готове відео" data-en-label="Exported video"></video></div>
-  <details id="saveHelp" hidden>
-    <summary data-en="Video missing from Downloads?">Відео не з’явилось у завантаженнях?</summary>
-    <p data-en="If the app blocks downloads, start Android’s screen recorder with device audio, then tap the button below. Tap the video to exit. Recording quality may vary.">Якщо застосунок блокує завантаження, увімкни запис екрана Android зі звуком пристрою й натисни кнопку нижче. Щоб вийти, торкнися відео. Якість запису може бути нижчою.</p>
-    <button class="soft" id="cleanPlay" data-en="Play without controls">Відтворити без кнопок</button>
-  </details>
+  <video id="savedPreview" controls playsinline preload="metadata" hidden aria-label="Готове відео" data-en-label="Exported video"></video>
   <button class="soft" id="phoneSave" hidden data-en="Choose a folder">Вибрати папку</button>
   <button class="primary" id="photosSave" hidden data-en="Save to Photos">Зберегти у «Фото»</button>
   <div class="line"><button id="cancel" class="soft" data-en="Cancel">Скасувати</button><a class="primary push" id="save" hidden data-en="Save video">Зберегти відео</a></div>

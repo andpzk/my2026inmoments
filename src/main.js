@@ -38,7 +38,32 @@ const schedule=()=>timeline(items);
 const soundtrackOn=()=>$('musicOn').checked?music:null;
 const labels=()=>[$('left').value.trim(),$('right').value.trim()];
 const volume=()=>Number($('volume').value)/100;
-const modal=()=>$('busy').open||$('confirm').open||$('welcome').open;
+const modal=()=>$('busy').open||$('confirm').open||$('welcome').open||$('browserChoice').open;
+function offerBrowser(){
+  if(!instagramAndroid||location.protocol!=='https:')return welcome();
+  const dialog=$('browserChoice'),link=$('editorLink');
+  // Only a deliberate tap requests an external browser. No tracking parameters,
+  // forced browser package, or automatic redirects when the tab regains focus.
+  link.value=location.origin+location.pathname;
+  $('openBrowser').href='intent://'+location.host+location.pathname+'#Intent;scheme=https;end';
+  $('copyEditor').onclick=async()=>{
+    try{
+      await navigator.clipboard.writeText(link.value);
+      $('browserHelp').textContent=t('Посилання скопійовано. Встав його в адресний рядок браузера телефона.',
+        'Link copied. Paste it into your phone browser’s address bar.');
+    }catch{
+      $('browserHelp').textContent=t('Скопіюй адресу нижче й відкрий її в браузері телефона.',
+        'Copy the address below and open it in your phone’s browser.');
+      $('copyEditor').hidden=true;
+      link.hidden=false;
+      link.focus();
+      link.select();
+    }
+  };
+  $('stayHere').onclick=()=>dialog.close();
+  dialog.onclose=welcome;
+  dialog.showModal();
+}
 function welcome(){
   const key='my2026inmoments:welcome';
   try{if(localStorage.getItem(key))return}catch{}
@@ -446,7 +471,6 @@ function finish(){
   $('busy').close();
 }
 function cancel(){
-  if($('busy').classList.contains('clean'))return stopCleanPlayback();
   if($('phoneSave').disabled)return;
   if(abort){
     abort.abort();
@@ -456,9 +480,6 @@ function cancel(){
 $('cancel').onclick=cancel;
 $('busy').oncancel=e=>{e.preventDefault();cancel()};
 $('busy').onclose=()=>{
-  stopCleanPlayback();
-  $('saveHelp').open=false;
-  $('saveHelp').hidden=true;
   $('phoneSave').onclick=null;
   $('photosSave').onclick=null;
   $('save').onclick=null;
@@ -470,37 +491,6 @@ $('busy').onclose=()=>{
     preview.load();
   }
   if(url){URL.revokeObjectURL(url);url=null}
-};
-function stopCleanPlayback(){
-  if(!$('busy').classList.contains('clean'))return;
-  const video=$('savedPreview');
-  video.pause();
-  $('busy').classList.remove('clean');
-  video.controls=true;
-  if(document.fullscreenElement===$('screenStage'))document.exitFullscreen().catch(()=>{});
-  if($('busy').open)$('cleanPlay').focus();
-}
-$('screenStage').onclick=stopCleanPlayback;
-$('savedPreview').onended=stopCleanPlayback;
-$('screenStage').onfullscreenchange=()=>{
-  if(!document.fullscreenElement)stopCleanPlayback();
-};
-$('cleanPlay').onclick=async()=>{
-  const video=$('savedPreview'),stage=$('screenStage');
-  video.src=$('save').href;
-  video.hidden=video.controls=false;
-  video.muted=false;
-  $('busy').classList.add('clean');
-  try{
-    // The modal also fills the viewport when the in-app browser denies fullscreen.
-    stage.requestFullscreen?.().catch(()=>{});
-    await video.play();
-  }catch{
-    if(!$('busy').classList.contains('clean'))return;
-    stopCleanPlayback();
-    saveFeedback(t('Не вдалося запустити відео. Спробуй відтворити його в плеєрі.',
-      'Could not start playback. Try playing the video in the player.'));
-  }
 };
 function saveFeedback(message,saved=false){
   const hint=$('saveHint');
@@ -550,7 +540,6 @@ function downloadRequested(){
   const save=$('save');
   if(android){
     $('status').textContent=t('Перевір «Завантаження»','Check Downloads');
-    $('saveHelp').hidden=false;
     const preview=$('savedPreview');
     if(preview.hidden){
       preview.src=save.href;
@@ -576,7 +565,6 @@ function offerSharing(blob,ext){
   const button=$('photosSave'),hint=$('saveHint');
   hint.hidden=false;
   if(android)$('save').textContent=t('Завантажити відео','Download video');
-  if(instagramAndroid)$('saveHelp').hidden=false;
   hint.textContent=appleMobile
     ?t('Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».','To add the video to Photos, open the downloaded file and choose Share → Save Video.')
     :t('Після завантаження шукай відео в папці «Завантаження».','After downloading, look for your video in Downloads.');
@@ -768,7 +756,7 @@ $('export').onclick=async()=>{
 async function init(){
   rebuild();
   $('empty').disabled=false;
-  welcome();
+  offerBrowser();
   try{
     const bytes=await (await fetch(trackUrl)).arrayBuffer();
     music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);

@@ -12,7 +12,10 @@ async function check(browser,share){
   page.on('pageerror',e=>errors.push(e.message));
   if(!process.env.PREVIEW_URL)await page.route(url+'*',route=>route.fulfill({path:'my2026moments.html',contentType:'text/html'}));
   await page.addInitScript(share=>{
-    if(!share)Element.prototype.requestFullscreen=async()=>{throw new TypeError('Fullscreen blocked')};
+    Object.defineProperty(navigator,'clipboard',{value:{async writeText(value){
+      if(!share)throw new DOMException('Blocked','NotAllowedError');
+      window.copied=value;
+    }}});
     // The reported browser advertises a picker but never allows choosing a folder.
     window.pickerCalls=0;
     Object.defineProperty(window,'showSaveFilePicker',{value:async()=>{
@@ -37,12 +40,30 @@ async function check(browser,share){
   });
   await page.goto(url+'?tracking=123#test',{timeout:60000});
   const tap=s=>page.tap(s);
-  await page.waitForSelector('#welcome:visible');
-  assert.equal(await page.locator('#browserTip,#openChrome,a[href^="intent:"]').count(),0);
+  await page.waitForSelector('#browserChoice:visible');
+  assert(!await page.isVisible('#welcome'));
+  const intent=url.replace('https:','intent:')+'#Intent;scheme=https;end';
+  assert.equal(await page.getAttribute('#openBrowser','href'),intent);
+  assert.equal(await page.innerText('#openBrowser'),share?'Open in browser':'Відкрити у браузері');
+  assert(await page.locator('#browserChoice').evaluate(e=>e.scrollWidth<=e.clientWidth+1&&e.scrollHeight<=e.clientHeight+1));
+  await page.screenshot({path:'tests/results/android-choice-'+share+'.png'});
   assert.deepEqual(attempts,[]);
+  await tap('#openBrowser');
+  assert.deepEqual(attempts,[intent]);
+  await tap('#copyEditor');
+  if(share)assert.equal(await page.evaluate(()=>window.copied),url);
+  else{
+    assert(await page.isVisible('#editorLink'));
+    assert.equal(await page.inputValue('#editorLink'),url);
+  }
+  await tap('#stayHere');
+  await page.waitForSelector('#welcome:visible');
   await tap('#welcomeClose');
   await page.waitForFunction(()=>localStorage.getItem('my2026inmoments:welcome'));
   await page.reload();
+  await page.waitForSelector('#browserChoice:visible');
+  assert.deepEqual(attempts,[intent]);
+  await tap('#stayHere');
   await page.waitForSelector('#empty:enabled');
   assert.equal(await page.locator('dialog[open]').count(),0);
   assert.equal(page.url(),url+'?tracking=123#test');
@@ -80,23 +101,6 @@ async function check(browser,share){
   await page.waitForFunction(()=>document.querySelector('#savedPreview').videoWidth===1080);
   assert(await page.locator('#busy').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
   await page.screenshot({path:'tests/results/instagram-blocked-'+share+'.png'});
-  await tap('#saveHelp summary');
-  await tap('#cleanPlay');
-  await page.waitForFunction(()=>document.querySelector('#savedPreview').currentTime>.2);
-  assert(await page.evaluate(()=>{
-    const v=document.querySelector('#savedPreview'),rect=v.getBoundingClientRect();
-    return !v.paused&&!v.muted&&!v.controls&&rect.width>=innerWidth-1&&rect.height>=innerHeight-1;
-  }));
-  assert(!await page.isVisible('#save'));
-  await page.screenshot({path:'tests/results/instagram-screen-'+share+'.png'});
-  if(share)await tap('#screenStage');
-  else await page.evaluate(()=>{
-    const video=document.querySelector('#savedPreview');
-    video.currentTime=video.duration-.2;
-  });
-  await page.waitForSelector('#save:visible',{timeout:5000});
-  assert(await page.evaluate(()=>document.querySelector('#savedPreview').controls));
-  await tap('#saveHelp summary');
   if(share){
     await page.evaluate(()=>window.cancelShare=true);
     await tap('#photosSave');
@@ -139,9 +143,9 @@ async function check(browser,share){
   await page.waitForFunction(()=>window.encoders>0);
   await tap('#cancel');
   await page.waitForSelector('#busy',{state:'hidden'});
-  assert.deepEqual(attempts,[]);
+  assert.deepEqual(attempts,[intent]);
   assert.deepEqual(errors,[]);
-  console.log('Instagram Android, file sharing:',share,'direct entry, export, blocked download and preview OK');
+  console.log('Instagram Android, file sharing:',share,'manual browser choice, clipboard fallback, export, blocked download and retry OK');
   await page.close();
 }
 async function run(){
