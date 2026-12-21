@@ -13,7 +13,8 @@ export async function photo(file,longSide){
   }finally{bitmap.close()}
 }
 
-function background(context, music, duration, offset, volume, duck, t){
+export function soundtrack(context,timeline,music,offset,volume){
+  const duration=timeline.frames/FPS,t=context.currentTime;
   const player=context.createBufferSource();
   const fade=context.createGain(), gain=context.createGain();
   player.buffer=music;
@@ -23,60 +24,9 @@ function background(context, music, duration, offset, volume, duck, t){
   if(offset<end) fade.gain.setValueAtTime(1,t+end-offset);
   fade.gain.linearRampToValueAtTime(0,t+duration-offset);
   gain.gain.value=volume;
-  player.connect(fade).connect(gain).connect(duck);
+  player.connect(fade).connect(gain).connect(context.destination);
   player.start(t,offset,duration-offset);
-  return {player,gain};
-}
-
-export function soundtrack(context,items,timeline,music,offset,volume){
-  const duration=timeline.frames/FPS,now=context.currentTime;
-  const duck=context.createGain(),players=[],regions=[];
-  duck.connect(context.destination);
-  const bed=music&&background(context,music,duration,offset,volume,duck,now);
-  if(bed)players.push(bed.player);
-  items.forEach((item,i)=>{
-    if(!item.sound||!item.level)return;
-    const start=timeline.starts[i]/FPS;
-    const finish=timeline.ends[i]/FPS;
-    const begin=Math.max(offset,start);
-    if(finish<=begin)return;
-    const t=now+begin-offset,len=finish-begin;
-    const player=context.createBufferSource(),level=context.createGain();
-    player.buffer=item.sound;
-    const span=item.end-item.trim;
-    player.loop=span<finish-start;
-    const sourceOffset=item.trim-item.soundStart;
-    if(player.loop){
-      player.loopStart=sourceOffset;
-      player.loopEnd=item.end-item.soundStart;
-    }
-    // Fade each receding layer, including when resuming partway through a transition.
-    const fade=Math.min(.02,len/3);
-    const envelope=new Float32Array(Math.max(4,Math.ceil(len*100)+1));
-    for(let k=0;k<envelope.length;k++){
-      const elapsed=len*k/(envelope.length-1);
-      let gain=item.level*Math.min(1,elapsed/fade,(len-elapsed)/fade);
-      for(let j=i+1;j<Math.min(items.length,i+LAYERS);j++){
-        const age=begin+elapsed-timeline.starts[j]/FPS;
-        gain*=1-.65*Math.min(1,Math.max(0,age/.32));
-      }
-      envelope[k]=gain;
-    }
-    level.gain.setValueCurveAtTime(envelope,t,len);
-    player.connect(level).connect(context.destination);
-    player.start(t,sourceOffset+(begin-start)%span,len);
-    players.push(player);
-    const last=regions.at(-1);
-    if(last&&t<=last.end+.4)last.end=Math.max(last.end,t+len);
-    else regions.push({t,end:t+len});
-  });
-  for(const {t,end} of regions){
-    duck.gain.setValueAtTime(1,Math.max(now,t-.12));
-    duck.gain.linearRampToValueAtTime(.28,t);
-    duck.gain.setValueAtTime(.28,end);
-    duck.gain.linearRampToValueAtTime(1,end+.25);
-  }
-  return {gain:bed?.gain,stop(){players.forEach(p=>p.stop());duck.disconnect()}};
+  return {gain,stop(){player.stop();gain.disconnect()}};
 }
 
 async function formats(width,height,music) {
@@ -150,13 +100,12 @@ async function render(options,codec,mix){
 
 export async function encode(options){
   const {music,width,height,volume,signal,timeline}=options;
-  const hasSound=music||options.items.some(item=>item.sound&&item.level);
-  const candidates=await formats(width,height,hasSound);
+  const candidates=await formats(width,height,music);
   if(!candidates.length)throw Error(t('Цей браузер не підтримує експорт у 1080p. Спробуйте актуальний Chrome або Edge.','This browser cannot export at 1080p. Try the latest version of Chrome or Edge.'));
   let mix=null;
-  if(hasSound){
+  if(music){
     const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);
-    soundtrack(context,options.items,timeline,music,0,volume);
+    soundtrack(context,timeline,music,0,volume);
     mix=await context.startRendering();
   }
   for(const codec of candidates){

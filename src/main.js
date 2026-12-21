@@ -1,7 +1,7 @@
 import {createIcons,createElement,LockKeyhole,Download,ImagePlus,SkipBack,Play,Pause,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight} from 'lucide';
 import {FPS,dimensions,timeline,draw} from './scene.js';
 import {photo,soundtrack,encode} from './media.js';
-import {clip,Frames,release,needsAudio,loadAudio} from './clips.js';
+import {clip,Frames,release} from './clips.js';
 import trackUrl from '../Plivka-track-trimmed.wav';
 import {t} from './language.js';
 createIcons({nameAttr:'data-icon',icons:{LockKeyhole,Download,ImagePlus,SkipBack,Play,SkipForward,Maximize,Minimize,Trash2,Plus,GripHorizontal,Ratio,Type,Music2,X,Volume2,ArrowRight}});
@@ -136,13 +136,8 @@ function showClip(){
   $('trim').value=item.trim.toFixed(2);
   $('end').value=item.end.toFixed(2);
   $('trim').max=$('end').max=item.duration.toFixed(2);
-  $('levelLabel').hidden=!item.sound;
-  $('silent').hidden=!!item.sound;
-  $('silent').textContent=item.unreadable?t('Браузер не прочитав звукову доріжку.','Your browser could not read this audio track.'):t('Відео без звуку','This video has no audio.');
-  $('level').value=item.level*100;
-  fill($('level'));
 }
-for(const key of ['trim','end'])$(key).onchange=async()=>{
+for(const key of ['trim','end'])$(key).onchange=()=>{
   const item=items[active],n=$(key).valueAsNumber;
   if(!item?.video)return;
   pause();
@@ -150,22 +145,10 @@ for(const key of ['trim','end'])$(key).onchange=async()=>{
   if(!Number.isFinite(value)||value<0||(key==='trim'?item.end-value:value-item.trim)<1/FPS){
     notify(t('Кінець фрагмента має бути пізніше за початок.','The clip must end after its start time.'));showClip();return;
   }
-  const trim=key==='trim'?value:item.trim;
-  if(needsAudio(item,trim,key==='end'?value:item.end)){
-    const signal=busy(t('Готуємо звук фрагмента…','Preparing clip audio…'));
-    try{await loadAudio(item,trim,signal)}
-    catch{showClip();return}
-    finally{finish()}
-  }
   item[key]=value;
   decoder.clear();version++;
   frame=schedule().starts[active];
   settings();showClip();
-};
-$('level').oninput=()=>{
-  pause();
-  items[active].level=Number($('level').value)/100;
-  fill($('level'));
 };
 function paint(){
   const shot=clock.at(frame);
@@ -247,25 +230,16 @@ function startNative(offset){
 function startAudio(){
   const playback=requestPlayback();
   const offset=frame/FPS;
-  const hasClips=items.some(item=>item.sound&&item.level);
-  const wantTrack=$('musicOn').checked;
-  const useNative=wantTrack&&(!music||!window.AudioContext||(!playback&&appleMobile));
-  if(useNative&&!hasClips)return startNative(offset);
+  if(!music||!window.AudioContext||(!playback&&appleMobile))return startNative(offset);
   if(!context||context.state==='closed'){
     context=new AudioContext();
     context.onstatechange=()=>{
       if(context.state==='interrupted'&&playing)pause();
     };
   }
-  // Start both the context and the sources inside the original tap handler.
+  // Start playback inside the original tap handler.
   const resumed=context.resume();
-  voice=soundtrack(context,items,clock,useNative?null:soundtrackOn(),offset,volume());
-  if(useNative){
-    const clips=voice;
-    const started=startNative(offset);
-    voice.stop=()=>{nativeTrack.pause();clips.stop()};
-    return Promise.all([resumed,started]);
-  }
+  voice=soundtrack(context,clock,music,offset,volume());
   return resumed;
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
@@ -278,7 +252,7 @@ async function toggle(){
   playing=true;
   const id=++playId;
   setIcon($('play'),Pause,t('Призупинити','Pause'));
-  if($('musicOn').checked||items.some(item=>item.sound&&item.level)){
+  if($('musicOn').checked){
     let timeout;
     try{
       await Promise.race([startAudio(),new Promise((_,reject)=>{timeout=setTimeout(reject,4000)})]);
@@ -645,7 +619,6 @@ async function load(files){
       if(signal.aborted){release(item);return}
       item.thumb=makeThumbnail(item.bitmap);
       staged[index]=item;
-      if(item.unreadable)messages.push(t('Звук відео не підтримується браузером.','Your browser does not support the audio in this video.'));
     }catch{
       if(item)release(item);
       failed++;

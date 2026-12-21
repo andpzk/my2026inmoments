@@ -21,7 +21,8 @@ async function run(){
  const wait=async()=>page.locator('#busy').waitFor({state:'hidden'});
  const slide=(id,n)=>page.locator(id).evaluate((e,n)=>{e.value=n;e.dispatchEvent(new Event('input'))},n);
  const count=async()=>Number(await page.getAttribute('#seek','max'));
- async function exportFile(name){
+ let mixedMusic;
+ async function exportFile(name,withMusic=true){
    const expected=await count();
    await click('#export');
    await page.waitForFunction(()=>document.querySelector('#progress').hidden,null,{timeout:180000});
@@ -35,7 +36,7 @@ async function run(){
    const video=probe.streams.find(x=>x.codec_type==='video'),audio=probe.streams.find(x=>x.codec_type==='audio');
    assert.equal(+video.nb_read_frames,expected);
    assert.deepEqual([video.width,video.height],[1080,1920]);
-   assert.equal(audio?.codec_name,'aac');
+   assert.equal(audio?.codec_name,withMusic?'aac':undefined);
    assert(Math.abs(+probe.format.duration-expected/24)<.08);
    return output;
  }
@@ -53,14 +54,26 @@ async function run(){
      console.log('items',await page.locator('.tile').count(),await page.innerText('#notice'));
      assert.equal(await page.locator('.tile').count(),12);
      assert.equal(await page.locator('.video').count(),1);
-     await click('.tile.video');assert(await page.isVisible('#level'));
+     await click('.tile.video');assert(await page.isVisible('#clip'));
+     assert.equal(await page.locator('#level,#levelLabel,#silent,#clip input[type=range]').count(),0);
      await page.fill('#trim','0.5');await page.locator('#trim').press('Tab');
      await page.fill('#end','2.5');await page.locator('#end').press('Tab');
      console.log('frames',await count());
      assert.equal(await count(),385);
      await slide('#seek',31);assert(await page.isVisible('#clip'));
      await slide('#seek',32);assert(!await page.isVisible('#clip'));
+     await page.evaluate(()=>{
+       window.previewTracks=[];
+       const start=AudioBufferSourceNode.prototype.start;
+       AudioBufferSourceNode.prototype.start=function(...args){
+         if(this.context instanceof AudioContext)previewTracks.push(this.buffer.duration);
+         return start.apply(this,args);
+       };
+     });
      await slide('#seek',1);await click('#play');await page.waitForTimeout(850);await click('#play');
+     const tracks=await page.evaluate(()=>window.previewTracks);
+     assert.equal(tracks.length,1);
+     assert(Math.abs(tracks[0]-16.038)<.01);
      await page.waitForTimeout(250);
      await page.screenshot({path:join(dir,'mixed.png'),fullPage:true});
      await page.setViewportSize({width:390,height:844});
@@ -70,6 +83,7 @@ async function run(){
      await click('#aspect button:first-child');
      const file=await exportFile('mixed-12-1080p');
      const pcm=ff('-i',file,'-vn','-ar','48000','-ac','1','-f','f32le','-');
+     mixedMusic=pcm;
      function spectrum(time){
        let a=0,b=0,sq=0;
        for(let i=0;i<9600;i++){
@@ -81,22 +95,18 @@ async function run(){
      }
      const during=spectrum(.8),tail=spectrum(2.24),after=spectrum(6);
      console.log({during,tail,after});
-     assert(during.tone>.07&&tail.tone>.025&&tail.tone<during.tone*.46&&after.tone<.01&&after.rms>.02);
+     for(const sample of [during,tail,after])assert(sample.tone<.01&&sample.rms>.02);
      // Same pose on frames 52 and 53. Only the nested clip moves after looping.
      const frames=ff('-ss','2.15','-i',file,'-frames:v','2','-vf','scale=360:480','-f','rawvideo','-pix_fmt','gray','-');
      let changed=0;
      for(let i=0;i<360*480;i++)if(Math.abs(frames[i+360*480]-frames[i])>10)changed++;
      console.log('moving pixels',changed);assert(changed>50&&changed<13000);
 
-     await click('#musicOn');await click('.tile.video');await slide('#level',55);
-     const original=await exportFile('original-sound-12');
-     const raw=ff('-i',original,'-vn','-ar','48000','-ac','1','-f','f32le','-');
-     function peak(time){
-       let max=0;
-       for(let i=Math.round(48000*time);i<48000*time+4800;i++)max=Math.max(max,Math.abs(raw.readFloatLE(i*4)));
-       return max;
-     }
-     assert(peak(5.4)>.001&&peak(5.7)<.0001);
+     await click('#musicOn');await slide('#seek',1);await click('#play');
+     await page.waitForFunction(()=>Number(document.querySelector('#seek').value)>6);
+     await click('#play');
+     assert.equal(await page.evaluate(()=>window.previewTracks.length),1);
+     await exportFile('muted-clips-12',false);
      await page.reload();
      await page.waitForSelector('#empty:visible');
    }
@@ -123,7 +133,18 @@ async function run(){
      const x=audio.readFloatLE(i*4),phase=2*Math.PI*773*i/48000;
      re+=x*Math.cos(phase);im+=x*Math.sin(phase);
    }
-   assert(2*Math.hypot(re,im)/9600>.025,'Expected sound after trimming past 16 seconds');
+   assert(2*Math.hypot(re,im)/9600<.01,'Original audio leaked from a trimmed clip');
+   if(mixedMusic){
+     // Allow small AAC rounding differences, but reject any audible mix change.
+     assert.equal(audio.length,mixedMusic.length);
+     let energy=0,difference=0;
+     for(let i=0;i<audio.length;i+=4){
+       const reference=mixedMusic.readFloatLE(i);
+       energy+=reference**2;
+       difference+=(audio.readFloatLE(i)-reference)**2;
+     }
+     assert(difference<energy*.001,'The music must be independent of clip positions and trims');
+   }
    assert.deepEqual(errors,[]);
    console.log('Mixed tests OK');
  }finally{await browser.close()}

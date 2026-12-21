@@ -1,34 +1,6 @@
-import {Input,ALL_FORMATS,BlobSource,CanvasSink,AudioBufferSink} from 'mediabunny';
-import {FPS,trackFrames} from './scene.js';
+import {Input,ALL_FORMATS,BlobSource,CanvasSink} from 'mediabunny';
+import {FPS} from './scene.js';
 
-async function decodeSound(track,start,duration,signal){
-  if(!track||!await track.canDecode())return null;
-  let sound=null;
-  for await(const {buffer,timestamp} of new AudioBufferSink(track).buffers(start,start+duration)){
-    signal.throwIfAborted();
-    sound??=new AudioBuffer({sampleRate:buffer.sampleRate,length:Math.ceil(duration*buffer.sampleRate),
-      numberOfChannels:Math.min(buffer.numberOfChannels,2)});
-    const offset=Math.round((timestamp-start)*sound.sampleRate);
-    if(offset+buffer.length<=0||offset>=sound.length)continue;
-    for(let c=0;c<sound.numberOfChannels;c++){
-      sound.copyToChannel(buffer.getChannelData(c).subarray(Math.max(0,-offset)),c,Math.max(offset,0));
-    }
-  }
-  return sound;
-}
-// Never buffer more source audio than one montage, even for long phone videos.
-const windowSeconds=trackFrames/FPS;
-export function needsAudio(item,trim,end){
-  return item.track && (trim<item.soundStart || Math.min(end,trim+windowSeconds)>item.soundEnd);
-}
-export async function loadAudio(item,trim,signal){
-  const soundEnd=Math.min(item.duration,trim+windowSeconds);
-  let sound=null;
-  try{sound=await decodeSound(item.track,item.start+trim,soundEnd-trim,signal)}
-  catch{signal.throwIfAborted()}
-  signal.throwIfAborted();
-  Object.assign(item,{sound,soundStart:trim,soundEnd,unreadable:!!item.track&&!sound});
-}
 export async function clip(file,signal){
   const input=new Input({formats:ALL_FORMATS,source:new BlobSource(file)});
   let bitmap;
@@ -43,10 +15,8 @@ export async function clip(file,signal){
     const sink=new CanvasSink(video,{width:previewWidth});
     const first=await sink.getCanvas(start+.00001);
     bitmap=await createImageBitmap(first.canvas);
-    const track=await input.getPrimaryAudioTrack();
-    const item={name:file.name,file,input,video,sink,start,duration,bitmap,trim:0,end:duration,track,level:1};
-    await loadAudio(item,0,signal);
-    return item;
+    signal.throwIfAborted();
+    return {name:file.name,file,input,video,sink,start,duration,bitmap,trim:0,end:duration};
   }catch(e){bitmap?.close();input.dispose();throw e}
 }
 export function release(item){

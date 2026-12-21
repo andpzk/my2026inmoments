@@ -141,7 +141,8 @@ async function check(browser,locale,format){
     {name:'clip.mp4',mimeType:'video/mp4',buffer:fs.readFileSync(join(dir,'android-input.mp4'))},
     ...require('./photos.cjs').photos(1)
   ]);
-  await page.waitForSelector('#level:visible');
+  await page.waitForSelector('#clip:visible');
+  assert.equal(await page.locator('#clip input[type=range],#silent').count(),0);
   assert.equal(await page.innerText('#count'),'2 / 12');
   assert.match(await page.innerText('#clipDuration'),uk?/^У кадрі /:/^On screen for /);
   await page.tap('#play');
