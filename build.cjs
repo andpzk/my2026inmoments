@@ -20,7 +20,7 @@ const html=read('index.html')
   .replace(/postcard-[1-3]\.webp/g,file=>embed(file,'image/webp'))
   .replaceAll('assets/mark.svg',embed('assets/mark.svg','image/svg+xml'))
   .replace('<link rel="stylesheet" href="style.css">',()=>'<style>'+css+'</style>')
-  .replace('<script defer src="assets/app.js"></script>','')
+  .replace(/<script defer src="assets\/app\.js(?:\?v=\d+)?"><\/script>/,'')
   .replace('</body>',()=>'<script type="text/plain" id="licenses">'+notices+'</script><script>'+js+'</script></body>');
 fs.writeFileSync('my2026moments.html',html);
 // Keep the previous local link usable.

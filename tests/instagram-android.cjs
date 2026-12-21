@@ -2,7 +2,7 @@ const {chromium,devices}=require('playwright-core');
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 
-// Exercise Android Instagram detection and blocked downloads without an actual app.
+// Simulate the in-app browser with and without file sharing and block downloads.
 const url=process.env.PREVIEW_URL||'https://example.test/editor/';
 async function check(browser,share){
   const device=devices['Pixel 7'];
@@ -31,25 +31,25 @@ async function check(browser,share){
   });
   await page.goto(url+'?tracking=123#test',{timeout:60000});
   const tap=s=>page.tap(s);
-  await page.waitForSelector('#browserTip:visible');
-  assert(!await page.isVisible('#welcome'));
-  assert.equal(await page.getAttribute('#openChrome','href'),url.replace('https:','intent:')+'#Intent;scheme=https;package=com.android.chrome;end');
-  assert.deepEqual(attempts,[await page.getAttribute('#openChrome','href')]);
-  await page.reload();
-  await page.waitForSelector('#browserTip:visible');
-  assert.equal(attempts.length,1);
-  await page.screenshot({path:'tests/results/instagram-tip-'+share+'.png'});
-  await tap('#stayHere');
+  await page.waitForSelector('#welcome:visible');
+  assert.equal(await page.locator('#browserTip,#openChrome,a[href^="intent:"]').count(),0);
+  assert.deepEqual(attempts,[]);
   await tap('#welcomeClose');
+  await page.waitForFunction(()=>localStorage.getItem('my2026inmoments:welcome'));
+  await page.reload();
+  await page.waitForSelector('#empty:enabled');
+  assert.equal(await page.locator('dialog[open]').count(),0);
+  assert.equal(page.url(),url+'?tracking=123#test');
   await require('./photos.cjs').uploadPhotos(page);
   await tap('#export');
   await page.waitForSelector('#save:visible',{timeout:120000});
   assert.equal(await page.isVisible('#photosSave'),share);
   assert(!await page.isVisible('#phoneSave'));
-  assert.match(await page.innerText('#saveHint'),/Instagram/);
+  assert.doesNotMatch(await page.innerText('#busy'),/Instagram|Chrome/i);
+  assert.match(await page.innerText('#saveHint'),share?/share menu/:/завантаженнях/);
   await tap('#save');
   assert.match(await page.innerText('#saveHint'),share?/Share video/:/Завантаження/);
-  assert.match(await page.innerText('#saveHint'),/Chrome/);
+  assert.doesNotMatch(await page.innerText('#busy'),/Instagram|Chrome/i);
   assert.equal(await page.innerText('#save'),share?'Try again':'Спробувати ще раз');
   await page.waitForFunction(()=>document.querySelector('#savedPreview').videoWidth===1080);
   assert(await page.locator('#busy').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
@@ -65,8 +65,9 @@ async function check(browser,share){
   }
   await tap('#cancel');
   await page.waitForFunction(()=>!document.querySelector('#savedPreview').hasAttribute('src'));
+  assert.deepEqual(attempts,[]);
   assert.deepEqual(errors,[]);
-  console.log('Instagram Android, file sharing:',share,'warning, blocked download and preview OK');
+  console.log('Instagram Android, file sharing:',share,'direct entry, export, blocked download and preview OK');
   await page.close();
 }
 async function run(){

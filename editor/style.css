@@ -98,14 +98,11 @@ dialog p{font-size:14px;line-height:1.6;color:var(--muted);margin:10px 0 20px}
 #saveHint{color:var(--ink);margin:0 0 14px}
 #saveHint.feedback{padding:12px;background:var(--pale);border-radius:10px;overflow-wrap:anywhere}
 #savedPreview{display:block;width:100%;height:26vh;background:#15171e;border-radius:10px;margin-bottom:12px}
-#browserTip :is(a,button){width:100%;height:46px}
-#browserTip p:last-of-type{font-size:13px;margin:14px 0}
 #phoneSave,#photosSave{width:100%;height:46px;margin-bottom:12px;font-size:15px}
-#phoneSave:not([hidden])+#photosSave{background:var(--pale);color:var(--blue);box-shadow:none}
 :is(#phoneSave,#photosSave):not([hidden])~.line #save{background:none;color:var(--blue);box-shadow:none;padding:0 5px}
 #saveHint.saved{background:#e7f7ed;color:#155833}
 @media(max-width:375px){#busy{padding:18px}#busy .line{flex-wrap:wrap}#busy .line>*{flex:auto}}
-body:has(#welcome[open],#browserTip[open]){overflow:hidden}
+body:has(#welcome[open]){overflow:hidden}
 #welcome{width:min(428px,calc(100% - 28px));max-width:none;max-height:calc(100dvh - 28px);border-radius:24px;padding:34px clamp(18px,6vw,32px) 22px;text-align:center;box-shadow:0 22px 90px #10173340}
 #welcome::backdrop{background:#11193280;backdrop-filter:blur(6px)}
 #welcomeClose{position:absolute;top:10px;right:10px;width:40px;height:40px;color:#5a6174;border-radius:50%}

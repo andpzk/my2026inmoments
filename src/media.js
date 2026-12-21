@@ -101,7 +101,7 @@ async function render(options,codec,mix){
 export async function encode(options){
   const {music,width,height,volume,signal,timeline}=options;
   const candidates=await formats(width,height,music);
-  if(!candidates.length)throw Error(t('Цей браузер не підтримує експорт у 1080p. Спробуйте актуальний Chrome або Edge.','This browser cannot export at 1080p. Try the latest version of Chrome or Edge.'));
+  if(!candidates.length)throw Error(t('Цей браузер не підтримує експорт у 1080p.','This browser cannot export at 1080p.'));
   let mix=null;
   if(music){
     const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);

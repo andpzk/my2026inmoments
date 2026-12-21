@@ -21,7 +21,6 @@ const MAX_ITEMS=12;
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const android=/Android/i.test(navigator.userAgent);
-const instagramAndroid=android&&/Instagram/i.test(navigator.userAgent);
 const ctx=$('preview').getContext('2d',{alpha:false});
 let items=[],frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
@@ -30,28 +29,7 @@ const schedule=()=>timeline(items);
 const soundtrackOn=()=>$('musicOn').checked?music:null;
 const labels=()=>[$('left').value.trim(),$('right').value.trim()];
 const volume=()=>Number($('volume').value)/100;
-const modal=()=>$('busy').open||$('confirm').open||$('welcome').open||$('browserTip').open;
-function showBrowserTip(){
-  if(!instagramAndroid||location.protocol!=='https:')return;
-  // Only link to the editor. A blob URL and the current edit belong to this tab.
-  const dialog=$('browserTip');
-  $('openChrome').href='intent://'+location.host+location.pathname+'#Intent;scheme=https;package=com.android.chrome;end';
-  $('stayHere').onclick=()=>dialog.close();
-  dialog.showModal();
-  // Keep the manual link available if Instagram blocks automatic app launches.
-  // Mark the attempt first so returning to this tab cannot open Chrome again.
-  const key='my2026inmoments:chromeAttempt';
-  window.addEventListener('load',()=>{
-    if(!dialog.open||document.hidden)return;
-    try{
-      if(sessionStorage.getItem(key))return;
-      sessionStorage.setItem(key,'1');
-      location.assign($('openChrome').href);
-    }catch{
-      // Without session storage, keep navigation manual to avoid a redirect loop.
-    }
-  },{once:true});
-}
+const modal=()=>$('busy').open||$('confirm').open||$('welcome').open;
 function welcome(){
   const key='my2026inmoments:welcome';
   try{if(localStorage.getItem(key))return}catch{}
@@ -264,7 +242,7 @@ async function toggle(){
           $('volume').disabled=true;
           notify(t('Браузер не відтворив музику. Натисніть ▶ для перегляду без неї.','Your browser could not play the music. Tap ▶ to preview without music.'));
         }else{
-          notify(t('Не вдалося запустити звук. Натисніть ▶ ще раз або відкрийте сайт у Safari чи Chrome.','Audio could not start. Tap ▶ again or open the site in Chrome or Safari.'));
+          notify(t('Не вдалося запустити звук. Натисніть ▶ ще раз.','Audio could not start. Tap ▶ again.'));
         }
       }
       return;
@@ -526,18 +504,17 @@ function downloadRequested(){
   // The download attribute cannot report whether the browser actually saved a file.
   const save=$('save');
   save.textContent=t('Спробувати ще раз','Try again');
-  if(instagramAndroid){
+  if(android&&$('phoneSave').hidden){
     const preview=$('savedPreview');
     if(preview.hidden){
       preview.src=save.href;
       preview.hidden=false;
     }
     const alternative=$('photosSave').hidden
-      ?t('Спробуй ⋮ → «Завантажити» в плеєрі нижче, якщо є така опція.','Try ⋮ → Download in the player below if available.')
-      :t('Спробуй «Поділитися відео».','Try “Share video”.');
-    saveFeedback(t('Запит надіслано. Перевір «Завантаження». Якщо файлу немає, Instagram міг заблокувати його. ',
-      'Download requested. Check Downloads. If the file is missing, Instagram may have blocked it. ')+alternative+
-      t(' У Chrome монтаж доведеться створити заново.',' Switching to Chrome requires starting over.'));
+      ?t('спробуй ⋮ → «Завантажити» у плеєрі, якщо є така опція.','try ⋮ → Download in the player if available.')
+      :t('спробуй «Поділитися відео».','try “Share video”.');
+    saveFeedback(t('Запит надіслано. Перевір «Завантаження». Якщо файлу немає, ',
+      'Download requested. Check Downloads. If the file is missing, ')+alternative);
     return;
   }
   saveFeedback(t(`Запит надіслано. Шукай ${save.download} у завантаженнях браузера.`,
@@ -552,11 +529,6 @@ function offerSharing(blob,ext){
   hint.textContent=appleMobile
     ?t('Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».','To add the video to Photos, open the downloaded file and choose Share → Save Video.')
     :t('Збережений ролик шукай у завантаженнях браузера.','Find the saved video in your browser’s downloads.');
-  if(instagramAndroid){
-    $('save').textContent=t('Завантажити файл','Download file');
-    hint.textContent=t('Instagram може заблокувати завантаження. Перевір файл у «Завантаженнях», перш ніж закрити редактор.',
-      'Instagram may block downloads. Check your Downloads folder before closing the editor.');
-  }
   let files;
   try{
     files=[new File([blob],$('save').download,{type:'video/'+ext})];
@@ -565,14 +537,11 @@ function offerSharing(blob,ext){
   $('save').textContent=t('Завантажити файл','Download file');
   if(!appleMobile)button.textContent=t('Поділитися відео','Share video');
   button.hidden=button.disabled=false;
-  const instruction=instagramAndroid
-    ?t('Натисни «Поділитися відео» й вибери застосунок. Instagram може блокувати завантаження файлів.',
-      'Tap “Share video” and choose an app. Instagram may block file downloads.')
-    :appleMobile
+  const instruction=appleMobile
     ?t('У меню «Поділитися» вибери «Зберегти відео».','Choose Save Video in the share menu.')
     :t('Вибери застосунок у меню «Поділитися» або завантаж файл.','Choose an app in the share menu or download the file.');
   hint.textContent=instruction;
-  // iOS requires a fresh tap after encoding. Share only the video file.
+  // Open the native share sheet from a fresh tap after encoding.
   button.onclick=async function shareVideo(){
     button.disabled=true;
     hint.classList.remove('saved');
@@ -585,6 +554,11 @@ function offerSharing(blob,ext){
       if(error.name==='AbortError'){
         if(android)saveFeedback(t('Передавання скасовано. Можна спробувати ще раз.','Sharing cancelled. You can try again.'));
       }else{
+        if(android&&typeof window.showSaveFilePicker==='function'){
+          button.hidden=true;
+          offerPhoneSave(blob,ext);
+          return;
+        }
         hint.textContent=appleMobile
           ?t('Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».','Could not open the share menu. Download the video, open it in Files and choose Share → Save Video.')
           :t('Не вдалося відкрити меню. Завантаж відео як файл.','Could not open the share menu. Download the video as a file.');
@@ -703,7 +677,7 @@ document.addEventListener('drop',e=>{
 });
 $('export').onclick=async()=>{
   if($('musicOn').checked&&!music){
-    notify(t('Браузер не може додати музику до файлу. Відкрийте сайт у Safari чи Chrome або вимкніть музику.','Your browser cannot add music to the video. Open the site in Chrome or Safari, or turn off music.'));
+    notify(t('Браузер не може додати музику до файлу. Вимкніть музику та повторіть експорт.','Your browser cannot add music to the video. Turn off music and try exporting again.'));
     return;
   }
   const signal=busy(t('Готуємо відео…','Preparing video…'));
@@ -724,7 +698,7 @@ $('export').onclick=async()=>{
     $('save').download='my2026moments-'+width+'x'+height+'.'+ext;
     $('save').hidden=false;
     offerSharing(blob,ext);
-    offerPhoneSave(blob,ext);
+    if($('photosSave').hidden)offerPhoneSave(blob,ext);
     $('status').textContent=t('Відео готове','Your video is ready');
     $('details').textContent=ext.toUpperCase()+' · '+info+' · '+(blob.size/1e6).toFixed(1)+t(' МБ',' MB');
   }catch(e){
@@ -737,11 +711,9 @@ $('export').onclick=async()=>{
   $('cancel').textContent=t('Закрити','Close');
 };
 async function init(){
-  showBrowserTip();
   rebuild();
   $('empty').disabled=false;
-  if($('browserTip').open)$('browserTip').onclose=welcome;
-  else welcome();
+  welcome();
   try{
     const bytes=await (await fetch(trackUrl)).arrayBuffer();
     music=await new OfflineAudioContext(2,1,48000).decodeAudioData(bytes);

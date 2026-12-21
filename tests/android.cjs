@@ -72,6 +72,7 @@ async function check(browser,locale,format){
     }
     Object.defineProperty(navigator,'canShare',{value:({files})=>format==='mp4'&&files.length===1});
     Object.defineProperty(navigator,'share',{value:async({files})=>{
+      if(window.rejectShare)throw new DOMException('Unavailable','NotAllowedError');
       window.shared=[files[0].type,files[0].size,navigator.userActivation.isActive];
     }});
     const connect=AudioNode.prototype.connect;
@@ -157,11 +158,16 @@ async function check(browser,locale,format){
   await page.waitForSelector('#progress[hidden]',{state:'attached',timeout:180000});
   assert.equal(await page.innerText('#status'),uk?'Відео готове':'Your video is ready',await page.innerText('#busy'));
   assert.equal(await page.isVisible('#photosSave'),format==='mp4');
-  await checkPhoneSave(page,format,uk);
   if(format==='mp4'){
+    assert(!await page.isVisible('#phoneSave'));
     assert.equal(await page.innerText('#photosSave'),uk?'Поділитися відео':'Share video');
     await page.tap('#photosSave');
+    assert(!await page.isVisible('#phoneSave'));
+    await page.evaluate(()=>window.rejectShare=true);
+    await page.tap('#photosSave');
+    assert(!await page.isVisible('#photosSave'));
   }
+  await checkPhoneSave(page,format,uk);
   const [dl]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
   assert.match(await page.innerText('#saveHint'),uk?/Запит надіслано/:/Download requested/);
   assert(!await page.isVisible('#saveHint.saved'));
