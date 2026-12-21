@@ -8,15 +8,15 @@ const url=process.env.PREVIEW_URL||'https://example.test/editor/';
 
 async function checkPhoneSave(page,format,uk){
   const tap=()=>page.tap('#phoneSave');
-  assert.equal(await page.innerText('#phoneSave'),uk?'Зберегти на телефон':'Save to phone');
-  assert.match(await page.innerText('#saveHint'),uk?/папку «Відео»/:/Videos folder/);
+  assert.equal(await page.innerText('#phoneSave'),uk?'Вибрати папку':'Choose a folder');
+  assert.equal(await page.innerText('#save'),uk?'Завантажити відео':'Download video');
   await page.screenshot({path:join(dir,'phone-save-'+format+'.png')});
   await tap();
-  assert.match(await page.innerText('#saveHint'),uk?/Збереження скасовано/:/Save cancelled/);
+  assert.match(await page.innerText('#saveHint'),uk?/Папку не вибрано.*Завантажити відео/:/No folder selected.*Download video/);
   assert(await page.isVisible('#save'));
   assert.equal(await page.evaluate(()=>window.pickerActive),true);
   const options=await page.evaluate(()=>window.pickerOptions);
-  assert.equal(options.startIn,'videos');
+  assert.equal(options.startIn,'downloads');
   assert.equal(options.suggestedName,'my2026moments-1080x1920.'+format);
   assert.deepEqual(options.types[0].accept,{['video/'+format]:['.'+format]});
   await page.evaluate(()=>window.saveMode='fail');
@@ -171,7 +171,7 @@ async function check(browser,locale,format){
   const [dl]=await Promise.all([page.waitForEvent('download'),page.tap('#save')]);
   assert.match(await page.innerText('#saveHint'),uk?/Запит надіслано/:/Download requested/);
   assert(!await page.isVisible('#saveHint.saved'));
-  assert.equal(await page.innerText('#save'),uk?'Спробувати ще раз':'Try again');
+  assert.equal(await page.innerText('#save'),uk?'Завантажити відео':'Download video');
   assert.equal(dl.suggestedFilename(),'my2026moments-1080x1920.'+format);
   const file=join(dir,'android.'+format);
   await dl.saveAs(file);

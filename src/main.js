@@ -21,6 +21,12 @@ const MAX_ITEMS=12;
 const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||
   (navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const android=/Android/i.test(navigator.userAgent);
+if(android){
+  // Keep the download link first, with sharing or folder selection as optional actions.
+  $('busy').classList.add('android');
+  $('phoneSave').before($('save'));
+  $('photosSave').className='soft';
+}
 const ctx=$('preview').getContext('2d',{alpha:false});
 let items=[],frame=0,aspect=document.querySelector('#aspect [aria-pressed=true]').textContent.trim(),music=null;
 let clock=timeline([]),active=-1,playing=false,raf,context,voice,abort,url,noticeTimer;
@@ -463,12 +469,10 @@ function saveFeedback(message,saved=false){
   hint.textContent=message;
 }
 function offerPhoneSave(blob,ext){
-  if(!android||typeof window.showSaveFilePicker!=='function')return;
+  // Instagram can expose the API but immediately abort the native chooser.
+  if(!android||/Instagram/i.test(navigator.userAgent)||typeof window.showSaveFilePicker!=='function')return;
   const button=$('phoneSave'),save=$('save'),share=$('photosSave');
   button.hidden=false;
-  save.textContent=t('Завантажити файл','Download file');
-  $('saveHint').textContent=t('Вибери папку «Відео» або інше місце на телефоні.',
-    'Choose the Videos folder or another location on your phone.');
   button.onclick=async()=>{
     // The picker must open directly from the tap, before any asynchronous work.
     button.disabled=share.disabled=$('cancel').disabled=true;
@@ -477,7 +481,7 @@ function offerPhoneSave(blob,ext){
     try{
       handle=await window.showSaveFilePicker({
         suggestedName:save.download,
-        startIn:'videos',
+        startIn:'downloads',
         types:[{description:t('Відео','Video')+' '+ext.toUpperCase(),accept:{['video/'+ext]:['.'+ext]}}]
       });
       saveFeedback(t('Зберігаємо відео…','Saving video…'));
@@ -488,11 +492,11 @@ function offerPhoneSave(blob,ext){
     }catch(error){
       if(writer)await writer.abort().catch(()=>{});
       if(!handle&&error.name==='AbortError'){
-        saveFeedback(t('Збереження скасовано. Можна вибрати папку ще раз.',
-          'Save cancelled. You can choose a folder again.'));
+        saveFeedback(t('Папку не вибрано. Натисни «Завантажити відео», щоб завантажити файл напряму.',
+          'No folder selected. Tap “Download video” for a direct download.'));
       }else{
-        saveFeedback(t('Не вдалося зберегти відео. Вибери іншу папку або натисни «Завантажити файл».',
-          'Could not save the video. Choose another folder or tap “Download file”.'));
+        saveFeedback(t('Не вдалося зберегти відео в цю папку. Натисни «Завантажити відео».',
+          'Could not save to this folder. Tap “Download video”.'));
       }
     }finally{
       button.disabled=share.disabled=$('cancel').disabled=false;
@@ -503,20 +507,22 @@ function offerPhoneSave(blob,ext){
 function downloadRequested(){
   // The download attribute cannot report whether the browser actually saved a file.
   const save=$('save');
-  save.textContent=t('Спробувати ще раз','Try again');
-  if(android&&$('phoneSave').hidden){
+  if(android){
     const preview=$('savedPreview');
     if(preview.hidden){
       preview.src=save.href;
       preview.hidden=false;
     }
-    const alternative=$('photosSave').hidden
-      ?t('спробуй ⋮ → «Завантажити» у плеєрі, якщо є така опція.','try ⋮ → Download in the player if available.')
-      :t('спробуй «Поділитися відео».','try “Share video”.');
+    const alternative=!$('photosSave').hidden
+      ?t('спробуй «Поділитися відео».','try “Share video”.')
+      :!$('phoneSave').hidden
+      ?t('натисни «Вибрати папку».','tap “Choose a folder”.')
+      :t('спробуй ⋮ → «Завантажити» у плеєрі, якщо є така опція.','try ⋮ → Download in the player if available.');
     saveFeedback(t('Запит надіслано. Перевір «Завантаження». Якщо файлу немає, ',
       'Download requested. Check Downloads. If the file is missing, ')+alternative);
     return;
   }
+  save.textContent=t('Спробувати ще раз','Try again');
   saveFeedback(t(`Запит надіслано. Шукай ${save.download} у завантаженнях браузера.`,
     `Download requested. Check your browser’s downloads for ${save.download}.`)+
     (appleMobile?t(' Відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».',' Open it in Files → Share → Save Video.'):''));
@@ -526,20 +532,21 @@ function offerSharing(blob,ext){
   if(appleMobile?ext!=='mp4':!android)return;
   const button=$('photosSave'),hint=$('saveHint');
   hint.hidden=false;
+  if(android)$('save').textContent=t('Завантажити відео','Download video');
   hint.textContent=appleMobile
     ?t('Щоб додати ролик у «Фото», відкрий завантажений файл і вибери «Поділитися» → «Зберегти відео».','To add the video to Photos, open the downloaded file and choose Share → Save Video.')
-    :t('Збережений ролик шукай у завантаженнях браузера.','Find the saved video in your browser’s downloads.');
+    :t('Після завантаження шукай відео в папці «Завантаження».','After downloading, look for your video in Downloads.');
   let files;
   try{
     files=[new File([blob],$('save').download,{type:'video/'+ext})];
     if(!navigator.share||!navigator.canShare?.({files}))return;
   }catch{return}
-  $('save').textContent=t('Завантажити файл','Download file');
-  if(!appleMobile)button.textContent=t('Поділитися відео','Share video');
+  if(appleMobile)$('save').textContent=t('Завантажити файл','Download file');
+  else button.textContent=t('Поділитися відео','Share video');
   button.hidden=button.disabled=false;
   const instruction=appleMobile
     ?t('У меню «Поділитися» вибери «Зберегти відео».','Choose Save Video in the share menu.')
-    :t('Вибери застосунок у меню «Поділитися» або завантаж файл.','Choose an app in the share menu or download the file.');
+    :hint.textContent;
   hint.textContent=instruction;
   // Open the native share sheet from a fresh tap after encoding.
   button.onclick=async function shareVideo(){
@@ -552,16 +559,15 @@ function offerSharing(blob,ext){
     }catch(error){
       if(button.onclick!==shareVideo)return;
       if(error.name==='AbortError'){
-        if(android)saveFeedback(t('Передавання скасовано. Можна спробувати ще раз.','Sharing cancelled. You can try again.'));
+        if(android)saveFeedback(t('Передавання скасовано. Можна завантажити відео напряму.','Sharing cancelled. You can download the video directly.'));
       }else{
-        if(android&&typeof window.showSaveFilePicker==='function'){
+        if(android){
           button.hidden=true;
           offerPhoneSave(blob,ext);
+          saveFeedback(t('Меню недоступне. Натисни «Завантажити відео».','Sharing is unavailable. Tap “Download video”.'));
           return;
         }
-        hint.textContent=appleMobile
-          ?t('Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».','Could not open the share menu. Download the video, open it in Files and choose Share → Save Video.')
-          :t('Не вдалося відкрити меню. Завантаж відео як файл.','Could not open the share menu. Download the video as a file.');
+        hint.textContent=t('Не вдалося відкрити меню. Завантаж файл і відкрий його у «Файлах» → «Поділитися» → «Зберегти відео».','Could not open the share menu. Download the video, open it in Files and choose Share → Save Video.');
       }
     }finally{
       if(button.onclick===shareVideo)button.disabled=false;

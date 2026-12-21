@@ -98,7 +98,8 @@ dialog p{font-size:14px;line-height:1.6;color:var(--muted);margin:10px 0 20px}
 #saveHint{color:var(--ink);margin:0 0 14px}
 #saveHint.feedback{padding:12px;background:var(--pale);border-radius:10px;overflow-wrap:anywhere}
 #savedPreview{display:block;width:100%;height:26vh;background:#15171e;border-radius:10px;margin-bottom:12px}
-#phoneSave,#photosSave{width:100%;height:46px;margin-bottom:12px;font-size:15px}
+#phoneSave,#photosSave,#busy.android #save{width:100%;height:46px;margin-bottom:12px;font-size:15px}
+#busy.android #cancel{margin:auto}
 :is(#phoneSave,#photosSave):not([hidden])~.line #save{background:none;color:var(--blue);box-shadow:none;padding:0 5px}
 #saveHint.saved{background:#e7f7ed;color:#155833}
 @media(max-width:375px){#busy{padding:18px}#busy .line{flex-wrap:wrap}#busy .line>*{flex:auto}}
