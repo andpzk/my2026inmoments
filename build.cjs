@@ -19,6 +19,7 @@ const notices=fs.readdirSync(dest).filter(f=>f.endsWith('-license.txt')).map(f=>
 const html=read('index.html')
   .replace(/postcard-[1-3]\.webp/g,file=>embed(file,'image/webp'))
   .replaceAll('assets/mark.svg',embed('assets/mark.svg','image/svg+xml'))
+  .replaceAll('href="icon.png"','href="'+embed('icon.png','image/png')+'"')
   .replace(/<link rel="stylesheet" href="style\.css(?:\?v=\d+)?">/,()=>'<style>'+css+'</style>')
   .replace(/<script defer src="assets\/app\.js(?:\?v=\d+)?"><\/script>/,'')
   .replace('</body>',()=>'<script type="text/plain" id="licenses">'+notices+'</script><script>'+js+'</script></body>');
