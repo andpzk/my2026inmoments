@@ -2,6 +2,11 @@ import {AudioBufferSource, Output, CanvasSource, BufferTarget, Mp4OutputFormat, 
 import {draw,FPS,LAYERS} from './scene.js';
 import {t} from './language.js';
 import {Frames} from './clips.js';
+import {registerAacEncoder} from '@mediabunny/aac-encoder';
+
+const audioOptions={numberOfChannels:2,sampleRate:48000,bitrate:192000};
+const audioError=()=>Error(t('Не вдалося додати музику. Вимкни її та повтори експорт, щоб зберегти відео без звуку.',
+  'Could not add music. Turn it off and export again to save a silent video.'));
 
 export async function photo(file,longSide){
   const bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});
@@ -32,15 +37,20 @@ export function soundtrack(context,timeline,music,offset,volume){
 async function formats(width,height,music) {
   const pairs=[];
   const bitrate=Math.round(width*height*5);
-  for(const [video,audio,format] of [['avc','aac','mp4'],['vp9','opus','webm'],['vp8','opus','webm']]){
+  let hasVideo=false;
+  for(const [video,audio,format] of [['avc','aac','mp4'],['hevc','aac','mp4'],['vp9','opus','webm'],['vp8','opus','webm']]){
     if(!await canEncodeVideo(video,{width,height,bitrate,frameRate:FPS}))continue;
-    let sound=audio;
-    if(music && !await canEncodeAudio(audio,{numberOfChannels:2,sampleRate:48000,bitrate:192000})){
-      if(video!=='avc'|| !await canEncodeAudio('opus',{numberOfChannels:2,sampleRate:48000}))continue;
-      sound='opus';
+    hasVideo=true;
+    if(music){
+      // Some WebKit versions have VideoEncoder but no audio WebCodecs classes.
+      if(audio==='aac'&&(!globalThis.AudioData||!await canEncodeAudio('aac',audioOptions))){
+        registerAacEncoder();
+      }
+      if(!await canEncodeAudio(audio,audioOptions))continue;
     }
-    pairs.push({video,audio:sound,format,bitrate});
+    pairs.push({video,audio,format,bitrate});
   }
+  if(!pairs.length&&hasVideo)throw audioError();
   return pairs;
 }
 
@@ -55,13 +65,16 @@ async function render(options,codec,mix){
   const out=new Output({target,format});
   const video=new CanvasSource(canvas,{codec:codec.video,bitrate:codec.bitrate,keyFrameInterval:2,latencyMode:'quality'});
   out.addVideoTrack(video,{frameRate:FPS});
-  const audio=mix&&new AudioBufferSource({codec:codec.audio,bitrate:192000});
+  const audio=mix&&new AudioBufferSource({codec:codec.audio,bitrate:audioOptions.bitrate});
   if(audio)out.addAudioTrack(audio);
   const images=[];
   const decoder=new Frames(false);
   try{
     await out.start();
-    if(audio)await audio.add(mix);
+    if(audio){
+      try{await audio.add(mix)}
+      catch(error){throw new AudioExportError(error)}
+    }
     let last={};
     for(let frame=0;frame<timeline.frames;frame++){
       signal.throwIfAborted();
@@ -98,23 +111,31 @@ async function render(options,codec,mix){
   }
 }
 
+class AudioExportError extends Error{}
+
 export async function encode(options){
   const {music,width,height,volume,signal,timeline}=options;
   const candidates=await formats(width,height,music);
-  if(!candidates.length)throw Error(t('Цей браузер не підтримує експорт у 1080p.','This browser cannot export at 1080p.'));
+  if(!candidates.length)throw Error(t('Браузер не знайшов відеокодера для 1080p. Перевір оновлення системи й браузера.',
+    'No 1080p video encoder is available. Check for system and browser updates.'));
   let mix=null;
   if(music){
-    const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);
-    soundtrack(context,timeline,music,0,volume);
-    mix=await context.startRendering();
+    try{
+      const context=new OfflineAudioContext(2,timeline.frames*(48000/FPS),48000);
+      soundtrack(context,timeline,music,0,volume);
+      mix=await context.startRendering();
+    }catch{throw audioError()}
   }
+  let failedAudio=false;
   for(const codec of candidates){
     signal.throwIfAborted();
     try{return await render(options,codec,mix)}
     catch(error){
       signal.throwIfAborted();
+      if(error instanceof AudioExportError)failedAudio=true;
       console.warn('Encoding failed',codec.video,error);
     }
   }
+  if(failedAudio)throw audioError();
   throw Error(t('Не вдалося закодувати відео в 1080p. Закрийте зайві вкладки й повторіть спробу.','Could not encode the video at 1080p. Close other tabs and try again.'));
 }
